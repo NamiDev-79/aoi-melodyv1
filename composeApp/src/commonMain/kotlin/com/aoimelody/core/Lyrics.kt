@@ -5,6 +5,7 @@ data class LyricLine(val timeMs: Long, val text: String)
 sealed interface LyricsState {
     data object None : LyricsState
     data object Loading : LyricsState
+    data class NotFound(val message: String) : LyricsState
     data class Plain(val text: String) : LyricsState
     data class Synced(val lines: List<LyricLine>) : LyricsState
 }

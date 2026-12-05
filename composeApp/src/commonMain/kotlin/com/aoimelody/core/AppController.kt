@@ -674,6 +674,29 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
         }
     }
 
+    /** Busca la letra de la canción actual en LRCLIB cuando no hay letra local. */
+    fun fetchOnlineLyrics() {
+        val t = current ?: return
+        lyricsJob?.cancel()
+        lyrics = LyricsState.Loading
+        lyricsJob = scope.launch {
+            val result = runCatching { withContext(Dispatchers.Default) { platform.fetchOnlineLyrics(t) } }
+            if (current?.id != t.id) return@launch
+            result.fold(
+                onSuccess = { txt ->
+                    lyrics = when {
+                        txt.isNullOrBlank() -> LyricsState.NotFound("No se encontraron letras en LRCLIB para esta canción.")
+                        else -> Lrc.parse(txt)?.let { LyricsState.Synced(it) } ?: LyricsState.Plain(txt.trim())
+                    }
+                    noteLyricsViewed()
+                },
+                onFailure = {
+                    lyrics = LyricsState.NotFound("No se pudo conectar con LRCLIB. Comprueba tu conexión.")
+                },
+            )
+        }
+    }
+
     fun noteLyricsViewed() {
         val t = current ?: return
         if (lyrics is LyricsState.Synced && lyricsCountedFor != t.id) {
@@ -712,7 +735,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
             val t = Levels.title(after)
             toast("🎉", "¡Nivel $after alcanzado!", "${t.emoji} ${t.jp} · ${t.es}", 1)
             Themes.all.filter { it.unlockLevel in (before + 1)..after }.forEach {
-                toast("🎨", "Tema desbloqueado", "${it.emoji} ${it.name} ${it.jp}", 2)
+                toast("青", "Tema desbloqueado", "${it.name} · ${it.jp}", 2)
             }
             checkAchievements()
         }

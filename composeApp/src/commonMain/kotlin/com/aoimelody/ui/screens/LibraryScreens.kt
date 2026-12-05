@@ -22,16 +22,22 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import com.aoimelody.ui.theme.AoiSquircleShape as RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,7 +63,6 @@ import com.aoimelody.core.formatListen
 import com.aoimelody.core.stableHue
 import com.aoimelody.model.Track
 import com.aoimelody.ui.components.Artwork
-import com.aoimelody.ui.components.Chip
 import com.aoimelody.ui.components.EmptyState
 import com.aoimelody.ui.components.GhostButton
 import com.aoimelody.ui.components.GradientButton
@@ -66,24 +71,94 @@ import com.aoimelody.ui.components.IconBtn
 import com.aoimelody.ui.components.LocalController
 import com.aoimelody.ui.components.PageHeader
 import com.aoimelody.ui.components.SectionTitle
+import com.aoimelody.ui.components.SortKey
 import com.aoimelody.ui.components.TrackList
 import com.aoimelody.ui.theme.LocalAoi
 
 private fun List<Track>.totalDuration() = sumOf { it.durationMs }
 
+private val songSortKeys = listOf(
+    SortKey.TITLE,
+    SortKey.ARTIST,
+    SortKey.ALBUM,
+    SortKey.FOLDER,
+    SortKey.ADDED,
+    SortKey.DURATION,
+    SortKey.SIZE,
+)
+
 @Composable
 fun SongsScreen() {
     val ctl = LocalController.current
     if (ctl.tracks.isEmpty()) { LibraryEmpty(); return }
-    TrackList(ctl.tracks, Modifier.fillMaxSize()) { ids ->
+    var sort by remember { mutableStateOf(SortKey.ADDED) }
+    var ascending by remember { mutableStateOf(false) }
+    TrackList(
+        ctl.tracks,
+        Modifier.fillMaxSize(),
+        sortKey = sort,
+        ascending = ascending,
+        onSortChange = { key, direction -> sort = key; ascending = direction },
+    ) { ids ->
         item {
-            PageHeader("Canciones", "曲 · SONGS", "${ctl.tracks.size} canciones · ${formatListen(ctl.tracks.totalDuration())}") {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GhostButton("Reproducir", { ctl.playTracks(ids, 0, shuffle = false) }, icon = Icons.Rounded.PlayArrow)
-                    GradientButton("Aleatorio", { ctl.playTracks(ids, shuffle = true) }, icon = Icons.Rounded.Shuffle)
+            Column(Modifier.fillMaxWidth()) {
+                PageHeader("Canciones", "曲 · SONGS", "${ctl.tracks.size} canciones · ${formatListen(ctl.tracks.totalDuration())}") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GhostButton("Reproducir", { ctl.playTracks(ids, 0, shuffle = false) }, icon = Icons.Rounded.PlayArrow)
+                        GradientButton("Aleatorio", { ctl.playTracks(ids, shuffle = true) }, icon = Icons.Rounded.Shuffle)
+                    }
+                }
+                LibrarySortControls(
+                    options = songSortKeys.map { it.label },
+                    selectedIndex = songSortKeys.indexOf(sort),
+                    ascending = ascending,
+                    onOptionSelected = { sort = songSortKeys[it] },
+                    onDirectionToggle = { ascending = !ascending },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibrarySortControls(
+    options: List<String>,
+    selectedIndex: Int,
+    ascending: Boolean,
+    onOptionSelected: (Int) -> Unit,
+    onDirectionToggle: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box {
+            GhostButton(
+                "Ordenar por: ${options[selectedIndex]}",
+                { expanded = true },
+                icon = Icons.AutoMirrored.Rounded.Sort,
+                small = true,
+            )
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEachIndexed { index, option ->
+                    DropdownMenuItem(
+                        text = { Text(option, fontSize = 13.sp) },
+                        onClick = {
+                            onOptionSelected(index)
+                            expanded = false
+                        },
+                    )
                 }
             }
         }
+        IconBtn(
+            if (ascending) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
+            onDirectionToggle,
+            size = 32.dp,
+            iconSize = 17.dp,
+            description = if (ascending) "Orden ascendente" else "Orden descendente",
+        )
     }
 }
 
@@ -116,7 +191,7 @@ fun DetailHeader(
     val ctl = LocalController.current
     val c = LocalAoi.current
     Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalAlignment = Alignment.Bottom) {
-        val shape = if (roundArt) RoundedCornerShape(50) else RoundedCornerShape(26.dp)
+        val shape = if (roundArt) CircleShape else RoundedCornerShape(26.dp)
         if (emoji != null && artPath == null) {
             Box(
                 Modifier.size(200.dp).shadow(30.dp, shape, ambientColor = c.primary, spotColor = c.secondary).clip(shape)
@@ -153,14 +228,15 @@ fun AlbumsScreen() {
     val ctl = LocalController.current
     if (ctl.tracks.isEmpty()) { LibraryEmpty(); return }
     var sort by remember { mutableStateOf(0) }
-    val albums = remember(ctl.tracks, sort) {
+    var ascending by remember { mutableStateOf(false) }
+    val albums = remember(ctl.tracks, sort, ascending) {
         val groups = ctl.tracks.groupBy { it.albumKey }.values.toList()
-        when (sort) {
+        val ordered = when (sort) {
             1 -> groups.sortedBy { it.first().albumArtistName.lowercase() }
-            2 -> groups.sortedByDescending { it.first().year }
-            3 -> groups.sortedByDescending { l -> l.maxOf { it.addedAt } }
+            2 -> groups.sortedBy { it.size }
             else -> groups.sortedBy { it.first().albumName.lowercase() }
         }
+        if (ascending) ordered else ordered.reversed()
     }
     LazyVerticalGrid(
         GridCells.Adaptive(184.dp), Modifier.fillMaxSize(),
@@ -169,10 +245,15 @@ fun AlbumsScreen() {
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            PageHeader("Álbumes", "アルバム · ALBUMS", "${albums.size} álbumes") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("A-Z", "Artista", "Año", "Recientes").forEachIndexed { i, l -> Chip(l, sort == i, { sort = i }) }
-                }
+            Column(Modifier.fillMaxWidth()) {
+                PageHeader("Álbumes", "アルバム · ALBUMS", "${albums.size} álbumes")
+                LibrarySortControls(
+                    options = listOf("Nombre", "Artista", "Canciones"),
+                    selectedIndex = sort,
+                    ascending = ascending,
+                    onOptionSelected = { sort = it },
+                    onDirectionToggle = { ascending = !ascending },
+                )
             }
         }
         items(albums, key = { it.first().albumKey }) { list -> AlbumCard(list, 184.dp) }
@@ -202,14 +283,35 @@ fun AlbumDetailScreen(key: String) {
 fun ArtistsScreen() {
     val ctl = LocalController.current
     if (ctl.tracks.isEmpty()) { LibraryEmpty(); return }
-    val artists = remember(ctl.tracks) { ctl.tracks.groupBy { it.artistName }.toList().sortedBy { it.first.lowercase() } }
+    var sort by remember { mutableStateOf(0) }
+    var ascending by remember { mutableStateOf(false) }
+    val artists = remember(ctl.tracks, sort, ascending) {
+        val groups = ctl.tracks.groupBy { it.artistName }.toList()
+        val ordered = when (sort) {
+            1 -> groups.sortedBy { it.second.size }
+            2 -> groups.sortedBy { group -> group.second.map { it.albumKey }.distinct().size }
+            else -> groups.sortedBy { it.first.lowercase() }
+        }
+        if (ascending) ordered else ordered.reversed()
+    }
     LazyVerticalGrid(
         GridCells.Adaptive(170.dp), Modifier.fillMaxSize(),
         contentPadding = PaddingValues(32.dp),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) { PageHeader("Artistas", "アーティスト · ARTISTS", "${artists.size} artistas") }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(Modifier.fillMaxWidth()) {
+                PageHeader("Artistas", "アーティスト · ARTISTS", "${artists.size} artistas")
+                LibrarySortControls(
+                    options = listOf("Nombre", "Canciones", "Álbumes"),
+                    selectedIndex = sort,
+                    ascending = ascending,
+                    onOptionSelected = { sort = it },
+                    onDirectionToggle = { ascending = !ascending },
+                )
+            }
+        }
         items(artists, key = { it.first }) { (name, list) ->
             val art = list.firstOrNull { it.artPath != null }
             MediaCard(
@@ -303,14 +405,33 @@ fun GenreDetailScreen(name: String) {
 fun FoldersScreen() {
     val ctl = LocalController.current
     val c = LocalAoi.current
-    val folders = remember(ctl.tracks) { ctl.tracks.groupBy { it.folder }.toList().sortedBy { it.first.lowercase() } }
+    var sort by remember { mutableStateOf(0) }
+    var ascending by remember { mutableStateOf(false) }
+    val folders = remember(ctl.tracks, sort, ascending) {
+        val groups = ctl.tracks.groupBy { it.folder }.toList()
+        val ordered = when (sort) {
+            1 -> groups.sortedBy { it.second.size }
+            2 -> groups.sortedBy { folder -> folder.second.maxOfOrNull { it.lastModified } ?: 0L }
+            else -> groups.sortedBy { (path, _) -> path.substringAfterLast('\\').substringAfterLast('/').lowercase() }
+        }
+        if (ascending) ordered else ordered.reversed()
+    }
     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(32.dp)) {
         item {
-            PageHeader("Carpetas", "フォルダ · FOLDERS", "${ctl.settings.folders.size} carpetas raíz · ${folders.size} subcarpetas con música") {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GhostButton("Re-escanear", { ctl.rescan() }, icon = Icons.Rounded.Refresh)
-                    GradientButton("Añadir carpeta", { ctl.addFolder() }, icon = Icons.Rounded.CreateNewFolder)
+            Column(Modifier.fillMaxWidth()) {
+                PageHeader("Carpetas", "フォルダ · FOLDERS", "${ctl.settings.folders.size} carpetas raíz · ${folders.size} subcarpetas con música") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GhostButton("Re-escanear", { ctl.rescan() }, icon = Icons.Rounded.Refresh)
+                        GradientButton("Añadir carpeta", { ctl.addFolder() }, icon = Icons.Rounded.CreateNewFolder)
+                    }
                 }
+                LibrarySortControls(
+                    options = listOf("Nombre", "Canciones", "Fecha de modificación"),
+                    selectedIndex = sort,
+                    ascending = ascending,
+                    onOptionSelected = { sort = it },
+                    onDirectionToggle = { ascending = !ascending },
+                )
             }
         }
         if (folders.isEmpty()) item { LibraryEmpty() }

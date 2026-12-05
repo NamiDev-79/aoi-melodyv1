@@ -19,15 +19,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.aoimelody.ui.theme.AoiSquircleShape as RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,7 +65,10 @@ import com.aoimelody.ui.components.LocalController
 import com.aoimelody.ui.components.PageHeader
 import com.aoimelody.ui.components.handCursor
 import com.aoimelody.ui.components.AoiSlider
+import com.aoimelody.ui.theme.AoiRadius
+import com.aoimelody.ui.theme.AoiSpace
 import com.aoimelody.ui.theme.LocalAoi
+import com.aoimelody.ui.theme.LocalAoiFonts
 import com.aoimelody.ui.theme.Themes
 
 @Composable
@@ -68,36 +78,36 @@ fun SettingsScreen() {
     val s = ctl.settings
     val level = ctl.levelInfo.level
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(32.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        item { PageHeader("Ajustes", "設定 · SETTINGS", "Personaliza AoiMelody a tu estilo") }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(AoiSpace.s6), verticalArrangement = Arrangement.spacedBy(AoiSpace.s4)) {
+        item { PageHeader("Ajustes", "設定", "Personaliza AoiMelody a tu estilo") }
 
         // ── Perfil
         item {
-            Section("Perfil", "プロフィール", "👤") {
+            Section("Perfil", "プロフィール", Icons.Rounded.Person) {
                 var name by remember { mutableStateOf(ctl.profile.name) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Nombre", color = c.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(160.dp))
+                    Text("Nombre", color = c.ink, fontWeight = FontWeight.Bold, modifier = Modifier.width(160.dp))
                     AoiTextField(name, {
                         name = it.take(24)
                         ctl.updateProfile { p -> p.copy(name = name) }
                     }, "Tu nombre", Modifier.widthIn(max = 320.dp))
                 }
                 Spacer(Modifier.height(14.dp))
-                Text("Mascota compañera", color = c.text, fontWeight = FontWeight.SemiBold)
+                Text("Mascota compañera", color = c.ink, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Pets.all.forEach { p ->
                         val sel = ctl.profile.petId == p.id
                         Column(
-                            Modifier.clip(RoundedCornerShape(16.dp))
-                                .background(if (sel) c.primary.copy(alpha = 0.18f) else c.text.copy(alpha = 0.04f))
-                                .border(if (sel) 2.dp else 1.dp, if (sel) c.primary else c.borderSoft, RoundedCornerShape(16.dp))
+                            Modifier.clip(RoundedCornerShape(AoiRadius.lg))
+                                .background(if (sel) c.aoi.copy(alpha = 0.14f) else c.surfaceSunken)
+                                .border(if (sel) 2.dp else 1.dp, if (sel) c.aoiInk else c.line, RoundedCornerShape(AoiRadius.lg))
                                 .clickable { ctl.updateProfile { it.copy(petId = p.id) } }.handCursor()
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(p.emoji, fontSize = 28.sp)
-                            Text(p.name, fontSize = 11.sp, color = if (sel) c.primary else c.text2, fontWeight = FontWeight.Bold)
+                            Text(p.emoji, fontSize = 26.sp)
+                            Text(p.name, fontSize = 11.sp, color = if (sel) c.aoiInk else c.inkMuted, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -106,35 +116,40 @@ fun SettingsScreen() {
 
         // ── Apariencia
         item {
-            Section("Apariencia", "テーマ", "🎨") {
-                Text("Tema", color = c.text, fontWeight = FontWeight.SemiBold)
+            Section("Apariencia", "テーマ", Icons.Rounded.Palette) {
+                val fonts = LocalAoiFonts.current
+                Text("Tema", color = c.ink, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Themes.all.forEach { th ->
                         val locked = level < th.unlockLevel
                         val sel = s.themeId == th.id
+                        val shape = RoundedCornerShape(AoiRadius.lg)
                         Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
-                                .border(if (sel) 2.5.dp else 1.dp, if (sel) th.primary else c.borderSoft, RoundedCornerShape(18.dp))
+                            Modifier.weight(1f).clip(shape)
+                                .border(if (sel) 2.dp else 1.dp, if (sel) th.aoiInk else c.line, shape)
                                 .clickable(enabled = !locked) { ctl.setTheme(th.id) }.handCursor(),
                         ) {
                             Box(
-                                Modifier.fillMaxWidth().height(64.dp)
-                                    .background(Brush.linearGradient(listOf(th.bg, th.bg2))),
+                                Modifier.fillMaxWidth().height(56.dp)
+                                    .background(th.surfaceBase),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    listOf(th.primary, th.secondary, th.tertiary).forEach { col ->
-                                        Box(Modifier.size(14.dp).clip(CircleShape).background(col))
+                                    listOf(th.aoi, th.aoiCyan, th.aoiAzure).forEach { col ->
+                                        Box(Modifier.size(12.dp).clip(CircleShape).background(col))
                                     }
                                 }
-                                if (locked) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
-                                    Text("🔒 Lv ${th.unlockLevel}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                if (locked) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.58f)), contentAlignment = Alignment.Center) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                        Text("Nv ${th.unlockLevel}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
-                            Column(Modifier.fillMaxWidth().background(c.text.copy(alpha = 0.03f)).padding(8.dp)) {
-                                Text("${th.emoji} ${th.name}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(th.jp, fontSize = 10.sp, color = c.text3, maxLines = 1)
+                            Column(Modifier.fillMaxWidth().background(c.surfaceSunken).padding(8.dp)) {
+                                Text(th.name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(th.jp, fontFamily = fonts.jp, fontSize = 10.sp, color = c.inkMuted, maxLines = 1)
                             }
                         }
                     }
@@ -143,7 +158,7 @@ fun SettingsScreen() {
                 SettingRow("Color de acento", "Cambia el tono principal del tema") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            Modifier.width(220.dp).height(10.dp).clip(RoundedCornerShape(50))
+                            Modifier.width(220.dp).height(10.dp).clip(CircleShape)
                                 .background(Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f % 360f, 0.7f, 1f) })),
                         )
                     }
@@ -165,7 +180,7 @@ fun SettingsScreen() {
                 }
                 SettingRow("Pantalla «Reproduciendo»", "Estilo de la portada a pantalla completa") {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("💿 Vinilo", "🖼️ Portada").forEachIndexed { i, l -> Chip(l, s.nowPlayingStyle == i, { ctl.updateSettings { it.copy(nowPlayingStyle = i) } }) }
+                        listOf("Vinilo", "Portada").forEachIndexed { i, l -> Chip(l, s.nowPlayingStyle == i, { ctl.updateSettings { it.copy(nowPlayingStyle = i) } }) }
                     }
                 }
                 SettingRow("Visualizador", "Estilo del espectro de audio") {
@@ -178,7 +193,7 @@ fun SettingsScreen() {
 
         // ── Efectos
         item {
-            Section("Efectos visuales", "エフェクト", "🌸") {
+            Section("Efectos visuales", "エフェクト", Icons.Rounded.AutoAwesome) {
                 ToggleRow("Pétalos de sakura", "Lluvia de pétalos animada en el fondo", s.sakura) { v -> ctl.updateSettings { it.copy(sakura = v) } }
                 if (s.sakura) {
                     SettingRow("Densidad de pétalos", "${s.petalCount} pétalos") {
@@ -195,7 +210,7 @@ fun SettingsScreen() {
 
         // ── Reproducción
         item {
-            Section("Reproducción", "再生", "🎧") {
+            Section("Reproducción", "再生", Icons.Rounded.Headphones) {
                 SettingRow("Ecualizador de 10 bandas", if (s.eqEnabled) "Activado · ${s.eqPreset}" else "Desactivado") {
                     GradientButton("Abrir ecualizador", { ctl.ui.eqOpen = true }, icon = Icons.Rounded.Equalizer, small = true)
                 }
@@ -209,18 +224,18 @@ fun SettingsScreen() {
 
         // ── Biblioteca
         item {
-            Section("Biblioteca", "ライブラリ", "📚") {
-                Text("Carpetas vigiladas", color = c.text, fontWeight = FontWeight.SemiBold)
+            Section("Biblioteca", "ライブラリ", Icons.Rounded.LibraryMusic) {
+                Text("Carpetas vigiladas", color = c.ink, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
-                if (s.folders.isEmpty()) Text("Aún no has añadido carpetas.", fontSize = 13.sp, color = c.text3)
+                if (s.folders.isEmpty()) Text("Aún no has añadido carpetas.", fontSize = 13.sp, color = c.inkMuted)
                 s.folders.forEach { f ->
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(c.text.copy(alpha = 0.04f)).padding(horizontal = 12.dp, vertical = 6.dp),
+                        Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(AoiRadius.md)).background(c.surfaceSunken).padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Rounded.Folder, null, tint = c.primary, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Folder, null, tint = c.aoiInk, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
-                        Text(f, fontSize = 13.sp, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(f, fontSize = 13.sp, color = c.ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         IconBtn(Icons.Rounded.Close, { ctl.removeFolder(f) }, size = 28.dp, iconSize = 16.dp, description = "Quitar")
                     }
                 }
@@ -234,14 +249,14 @@ fun SettingsScreen() {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "${ctl.tracks.size} canciones · Formatos: ${ctl.platform.supportedExtensions.joinToString(", ") { it.uppercase() }}",
-                    fontSize = 12.sp, color = c.text3,
+                    fontSize = 12.sp, color = c.inkMuted,
                 )
             }
         }
 
         // ── Atajos
         item {
-            Section("Atajos de teclado", "ショートカット", "⌨️") {
+            Section("Atajos de teclado", "ショートカット", Icons.Rounded.Keyboard) {
                 val keys = listOf(
                     "Espacio" to "Reproducir / pausar",
                     "← / →" to "Retroceder / avanzar 5 s",
@@ -279,28 +294,29 @@ fun SettingsScreen() {
 
         // ── Datos
         item {
-            Section("Datos", "データ", "🗂️") {
+            Section("Datos", "データ", Icons.Rounded.Storage) {
                 SettingRow("Reiniciar estadísticas", "Borra el historial de escucha (tu nivel y logros se conservan)") {
                     GhostButton("Reiniciar…", { ctl.ui.dialog = DialogState.ResetStats }, small = true, danger = true)
                 }
-                Text("AoiMelody 青 · v1.0 · Hecho con Kotlin Multiplatform + Compose ♪", fontSize = 11.sp, color = c.text3, modifier = Modifier.alpha(0.8f))
+                Text("AoiMelody 青 · v1.0 · Hecho con Kotlin Multiplatform y Compose", fontSize = 11.sp, color = c.inkMuted)
             }
         }
     }
 }
 
 @Composable
-private fun Section(title: String, jp: String, emoji: String, content: @Composable ColumnScope.() -> Unit) {
+private fun Section(title: String, jp: String, icon: androidx.compose.ui.graphics.vector.ImageVector, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalAoi.current
-    GlassCard(Modifier.fillMaxWidth(), corner = 24.dp, padding = 22.dp) {
+    val fonts = LocalAoiFonts.current
+    GlassCard(Modifier.fillMaxWidth(), corner = AoiRadius.lg, padding = AoiSpace.s5) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(emoji, fontSize = 22.sp)
+            Icon(icon, null, tint = c.aoiInk, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Black, color = c.text)
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
             Spacer(Modifier.width(10.dp))
-            Text(jp, fontSize = 12.sp, color = c.secondary, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+            Text(jp, fontFamily = fonts.jp, fontSize = 12.sp, color = c.aoiInk, fontWeight = FontWeight.Medium)
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(AoiSpace.s4))
         content()
     }
 }

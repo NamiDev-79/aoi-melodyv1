@@ -1,10 +1,20 @@
 package com.aoimelody.core
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.font.FontFamily
 import com.aoimelody.model.Track
+
+@Immutable
+data class AoiFonts(
+    val sans: FontFamily = FontFamily.Default,
+    val jp: FontFamily = FontFamily.Default,
+    val script: FontFamily = FontFamily.Default,
+    val glyph: FontFamily = FontFamily.Default,
+)
 
 /** Motor de audio independiente de la plataforma. */
 interface AudioEngine {
@@ -33,6 +43,8 @@ interface PlatformServices {
     val supportedExtensions: Set<String>
     /** Icono de la aplicación. */
     val appIcon: ImageBitmap
+    /** Tipografías del sistema de diseño AoiMelody. */
+    val fonts: AoiFonts get() = AoiFonts()
 
     suspend fun scanLibrary(
         folders: List<String>,
@@ -50,6 +62,7 @@ interface PlatformServices {
     fun cachedArtwork(path: String, maxSize: Int): ImageBitmap?
     suspend fun loadArtwork(path: String, maxSize: Int): ImageBitmap?
     suspend fun readLyrics(track: Track): String?
+    suspend fun fetchOnlineLyrics(track: Track): String? = null
 
     fun pickFolder(): String?
     fun pickAudioFiles(): List<String>

@@ -2,6 +2,7 @@ package com.aoimelody.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +17,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.aoimelody.ui.theme.AoiSquircleShape as RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,7 +62,10 @@ import com.aoimelody.ui.components.ProgressLine
 import com.aoimelody.ui.components.SectionTitle
 import com.aoimelody.ui.components.StatTile
 import com.aoimelody.ui.components.handCursor
+import com.aoimelody.ui.theme.AoiRadius
+import com.aoimelody.ui.theme.AoiSpace
 import com.aoimelody.ui.theme.LocalAoi
+import com.aoimelody.ui.theme.LocalAoiFonts
 
 @Composable
 fun StatsScreen() {
@@ -76,35 +89,38 @@ fun StatsScreen() {
         }
         // KPIs
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    StatTile("⏱️", formatListen(s.totalMs), "Tiempo escuchado", Modifier.weight(1f))
-                    StatTile("▶️", formatCount(s.plays.toLong()), "Reproducciones", Modifier.weight(1f), c.secondary)
-                    StatTile("🎵", formatCount(s.uniqueTracks.toLong()), "Canciones distintas", Modifier.weight(1f), c.tertiary)
-                    StatTile("🎤", formatCount(s.uniqueArtists.toLong()), "Artistas", Modifier.weight(1f), c.gold)
+            Column(verticalArrangement = Arrangement.spacedBy(AoiSpace.s3)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s3)) {
+                    StatTile("", formatListen(s.totalMs), "Tiempo escuchado", Modifier.weight(1f), icon = Icons.Rounded.Schedule)
+                    StatTile("", formatCount(s.plays.toLong()), "Reproducciones", Modifier.weight(1f), icon = Icons.Rounded.PlayArrow)
+                    StatTile("", formatCount(s.uniqueTracks.toLong()), "Canciones distintas", Modifier.weight(1f), icon = Icons.Rounded.MusicNote)
+                    StatTile("", formatCount(s.uniqueArtists.toLong()), "Artistas", Modifier.weight(1f), icon = Icons.Rounded.Mic)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    StatTile("🔥", "${s.currentStreak} días", "Racha actual · mejor ${s.bestStreak}", Modifier.weight(1f), c.danger)
-                    StatTile("📅", formatListen(s.avgDailyMs), "Media diaria", Modifier.weight(1f), c.success)
-                    StatTile("✅", formatPercent(s.completionRate), "Canciones completas", Modifier.weight(1f), c.primary)
-                    StatTile("🕐", "${s.peakHour}:00", "Hora favorita · ${WEEKDAYS_SHORT[s.favoriteWeekday]}", Modifier.weight(1f), c.secondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s3)) {
+                    StatTile("", "${s.currentStreak} días", "Racha actual · mejor ${s.bestStreak}", Modifier.weight(1f), icon = Icons.Rounded.LocalFireDepartment)
+                    StatTile("", formatListen(s.avgDailyMs), "Media diaria", Modifier.weight(1f), icon = Icons.Rounded.CalendarToday)
+                    StatTile("", formatPercent(s.completionRate), "Canciones completas", Modifier.weight(1f), icon = Icons.Rounded.CheckCircle)
+                    StatTile("", "${s.peakHour}:00", "Hora favorita · ${WEEKDAYS_SHORT[s.favoriteWeekday]}", Modifier.weight(1f), icon = Icons.Rounded.AccessTime)
                 }
             }
         }
         // Personalidad
         item {
+            val fonts = LocalAoiFonts.current
             val (emoji, text) = StatsEngine.personality(s)
+            val shape = RoundedCornerShape(AoiRadius.lg)
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                    .background(Brush.linearGradient(listOf(c.primary.copy(alpha = 0.85f), c.secondary.copy(alpha = 0.85f), c.tertiary.copy(alpha = 0.7f))))
-                    .padding(24.dp),
+                Modifier.fillMaxWidth().clip(shape)
+                    .background(c.gradientTint)
+                    .border(1.dp, c.line, shape)
+                    .padding(AoiSpace.s5),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(emoji, fontSize = 54.sp)
-                    Spacer(Modifier.width(18.dp))
+                    Text(emoji, fontSize = 44.sp)
+                    Spacer(Modifier.width(AoiSpace.s4))
                     Column {
-                        Text("TU PERSONALIDAD MUSICAL · 音楽タイプ", fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Black, color = Color.White.copy(alpha = 0.85f))
-                        Text(text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Text("Tu personalidad musical · 音楽タイプ", fontFamily = fonts.jp, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.aoiInk)
+                        Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.ink)
                     }
                 }
             }

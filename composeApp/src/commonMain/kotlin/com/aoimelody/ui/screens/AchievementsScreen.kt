@@ -21,7 +21,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.aoimelody.ui.theme.AoiSquircleShape as RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,7 +51,10 @@ import com.aoimelody.ui.components.LocalController
 import com.aoimelody.ui.components.PageHeader
 import com.aoimelody.ui.components.ProgressLine
 import com.aoimelody.ui.components.SectionTitle
+import com.aoimelody.ui.theme.AoiRadius
+import com.aoimelody.ui.theme.AoiSpace
 import com.aoimelody.ui.theme.LocalAoi
+import com.aoimelody.ui.theme.LocalAoiFonts
 import com.aoimelody.ui.theme.Themes
 
 @Composable
@@ -88,20 +94,26 @@ fun AchievementsScreen() {
                 Spacer(Modifier.height(12.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(Levels.titles) { t ->
+                        val fonts = LocalAoiFonts.current
                         val reached = li.level >= t.minLevel
                         val themesHere = Themes.all.filter { it.unlockLevel in t.minLevel until (Levels.titles.firstOrNull { n -> n.minLevel > t.minLevel }?.minLevel ?: 999) && it.unlockLevel > 1 }
+                        val shape = RoundedCornerShape(AoiRadius.lg)
                         Column(
-                            Modifier.width(150.dp).clip(RoundedCornerShape(20.dp))
-                                .background(if (reached) c.primary.copy(alpha = 0.16f) else c.glass)
-                                .border(1.dp, if (reached) c.primary else c.borderSoft, RoundedCornerShape(20.dp))
-                                .padding(14.dp).alpha(if (reached) 1f else 0.6f),
+                            Modifier.width(150.dp).clip(shape)
+                                .background(if (reached) c.surfaceRaised else c.surfaceSunken)
+                                .border(1.dp, if (reached) c.aoiInk else c.line, shape)
+                                .padding(14.dp).alpha(if (reached) 1f else 0.65f),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(if (reached) t.emoji else "🔒", fontSize = 30.sp)
-                            Text(t.jp, fontSize = 16.sp, fontWeight = FontWeight.Black, color = c.text)
-                            Text(t.es, fontSize = 12.sp, color = c.text2)
-                            Text("Nivel ${t.minLevel}", fontSize = 11.sp, color = c.secondary, fontWeight = FontWeight.Bold)
-                            themesHere.forEach { th -> Text("🎨 Tema ${th.name}", fontSize = 10.sp, color = c.gold, textAlign = TextAlign.Center) }
+                            if (reached) {
+                                Text(t.emoji, fontSize = 26.sp)
+                            } else {
+                                Icon(Icons.Rounded.Lock, null, tint = c.inkMuted, modifier = Modifier.size(26.dp).padding(vertical = 3.dp))
+                            }
+                            Text(t.jp, fontFamily = fonts.jp, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                            Text(t.es, fontSize = 12.sp, color = c.inkMuted)
+                            Text("Nivel ${t.minLevel}", fontSize = 11.sp, color = c.aoiInk, fontWeight = FontWeight.Bold)
+                            themesHere.forEach { th -> Text("Tema ${th.name}", fontSize = 10.sp, color = c.aoiInk, textAlign = TextAlign.Center) }
                         }
                     }
                 }
@@ -130,30 +142,31 @@ private fun AchievementCard(a: Achievement, progress: Long, unlockedAt: Long?) {
     val c = LocalAoi.current
     val done = unlockedAt != null
     val frac = (progress.toFloat() / a.target).coerceIn(0f, 1f)
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(AoiRadius.lg)
     Row(
         Modifier.fillMaxWidth().height(110.dp).clip(shape)
-            .background(if (done) c.glassStrong else c.glass)
-            .border(1.dp, if (done) Brush.linearGradient(tierColors(a.tier)) else Brush.linearGradient(listOf(c.borderSoft, c.borderSoft)), shape)
-            .padding(14.dp),
+            .background(if (done) c.surfaceRaised else c.surfaceSunken)
+            .border(1.dp, if (done) c.aoiInk else c.line, shape)
+            .padding(AoiSpace.s3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(58.dp).clip(CircleShape)
-                .background(if (done) Brush.linearGradient(tierColors(a.tier)) else Brush.linearGradient(listOf(c.text.copy(alpha = 0.07f), c.text.copy(alpha = 0.04f)))),
+            Modifier.size(52.dp).clip(CircleShape)
+                .background(if (done) c.aoi.copy(alpha = 0.14f) else c.surfaceRaised)
+                .border(1.dp, if (done) c.aoiInk else c.line, CircleShape),
             contentAlignment = Alignment.Center,
-        ) { Text(a.emoji, fontSize = 28.sp, modifier = Modifier.alpha(if (done) 1f else 0.45f)) }
+        ) { Text(a.emoji, fontSize = 24.sp, modifier = Modifier.alpha(if (done) 1f else 0.45f)) }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(a.title, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = c.text, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                Text(a.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.width(6.dp))
-                Text(a.tier.label.uppercase(), fontSize = 9.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Black, color = tierColors(a.tier).last())
+                Text(a.tier.label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = c.aoiInk)
             }
-            Text(a.desc, fontSize = 12.sp, color = c.text2, maxLines = 2)
+            Text(a.desc, fontSize = 12.sp, color = c.inkMuted, maxLines = 2)
             Spacer(Modifier.weight(1f))
             if (done) {
-                Text("✨ Desbloqueado · +${a.xp} XP", fontSize = 11.sp, color = c.success, fontWeight = FontWeight.Bold)
+                Text("Desbloqueado · +${a.xp} XP", fontSize = 11.sp, color = c.aoiInk, fontWeight = FontWeight.Bold)
             } else {
                 ProgressLine(frac, Modifier.fillMaxWidth(), 5.dp)
                 Spacer(Modifier.height(3.dp))

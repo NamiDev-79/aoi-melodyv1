@@ -94,33 +94,33 @@ fun AoiSlider(
     ) {
         val h = trackHeight.toPx() * grow
         val y = (size.height - h) / 2
-        drawRoundRect(c.text.copy(alpha = 0.12f), Offset(0f, y), Size(size.width, h), CornerRadius(h / 2))
+        drawRoundRect(c.surfaceSunken, Offset(0f, y), Size(size.width, h), CornerRadius(h / 2))
         val w = size.width * shown
-        if (w > 0f) drawRoundRect(Brush.horizontalGradient(listOf(c.primary, c.secondary), 0f, max(1f, size.width)), Offset(0f, y), Size(w, h), CornerRadius(h / 2))
+        if (w > 0f) drawRoundRect(c.aoiInk, Offset(0f, y), Size(w, h), CornerRadius(h / 2))
         if (hovered || dragValue != null) {
-            drawCircle(c.primary.copy(alpha = 0.25f), radius = 11.dp.toPx(), center = Offset(w, size.height / 2))
-            drawCircle(Color.White, radius = 6.dp.toPx(), center = Offset(w, size.height / 2))
+            drawCircle(c.surfaceRaised, radius = 6.dp.toPx(), center = Offset(w, size.height / 2))
+            drawCircle(c.aoiInk, radius = 6.dp.toPx(), center = Offset(w, size.height / 2), style = Stroke(2.dp.toPx()))
         }
     }
 }
 
-/** Fondo animado: manchas de color, carátula difuminada y pétalos de sakura. */
+/** Fondo plano por defecto; con opción de carátula difuminada, manchas o pétalos si el usuario lo activa. */
 @Composable
 fun AppBackground(artPath: String?, artBackdrop: Boolean, animated: Boolean, sakura: Boolean, petals: Int) {
     val c = LocalAoi.current
     Box(Modifier.fillMaxSize()) {
-        Canvas(Modifier.fillMaxSize()) { drawRect(c.bg) }
+        Canvas(Modifier.fillMaxSize()) { drawRect(c.surfaceBase) }
         if (artBackdrop && artPath != null) {
             val bmp = rememberArtwork(artPath, 256)
             if (bmp != null) {
                 Image(
                     bmp, null,
-                    Modifier.fillMaxSize().blur(90.dp).alpha(if (c.dark) 0.22f else 0.18f),
+                    Modifier.fillMaxSize().blur(90.dp).alpha(if (c.dark) 0.16f else 0.12f),
                     contentScale = ContentScale.Crop,
                 )
             }
         }
-        Blobs(animated)
+        if (animated) Blobs(animated)
         if (sakura) SakuraLayer(petals, c.petal)
     }
 }

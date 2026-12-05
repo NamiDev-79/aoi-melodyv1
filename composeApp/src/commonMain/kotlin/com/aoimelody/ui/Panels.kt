@@ -51,10 +51,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.aoimelody.ui.theme.AoiSquircleShape as RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,22 +82,28 @@ import com.aoimelody.core.formatTime
 import com.aoimelody.ui.components.Artwork
 import com.aoimelody.ui.components.Chip
 import com.aoimelody.ui.components.EmptyState
+import com.aoimelody.ui.components.GhostButton
+import com.aoimelody.ui.components.GradientButton
 import com.aoimelody.ui.components.IconBtn
 import com.aoimelody.ui.components.LocalController
 import com.aoimelody.ui.components.PlayingBars
 import com.aoimelody.ui.components.handCursor
+import com.aoimelody.ui.theme.AoiRadius
+import com.aoimelody.ui.theme.AoiSpace
 import com.aoimelody.ui.theme.LocalAoi
+import com.aoimelody.ui.theme.LocalAoiFonts
 
 @Composable
 fun RightPanelHost(modifier: Modifier) {
     val ctl = LocalController.current
     val c = LocalAoi.current
+    val shape = RoundedCornerShape(AoiRadius.lg)
     Column(
-        modifier.padding(start = 6.dp, end = 14.dp, bottom = 12.dp)
-            .shadow(28.dp, RoundedCornerShape(24.dp), ambientColor = c.primary.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.35f))
-            .clip(RoundedCornerShape(24.dp))
-            .background(if (c.dark) c.surface.copy(alpha = 1f) else Color.White).border(1.dp, c.border, RoundedCornerShape(24.dp))
-            .padding(16.dp),
+        modifier.padding(start = 6.dp, end = AoiSpace.s3, bottom = AoiSpace.s3)
+            .shadow(20.dp, shape, ambientColor = Color.Black.copy(alpha = 0.24f), spotColor = Color.Black.copy(alpha = 0.24f))
+            .clip(shape)
+            .background(c.surfaceRaised).border(1.dp, c.line, shape)
+            .padding(AoiSpace.s4),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Chip("次の曲 · Cola", ctl.ui.rightPanel == RightPanel.Queue, { ctl.ui.rightPanel = RightPanel.Queue })
@@ -113,12 +122,28 @@ fun LyricsView(modifier: Modifier, big: Boolean) {
     val ctl = LocalController.current
     val c = LocalAoi.current
     when (val l = ctl.lyrics) {
-        LyricsState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { Text("Cargando letra…", color = c.text2) }
+        LyricsState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { Text("Cargando letra…", color = c.inkMuted) }
         LyricsState.None -> Box(modifier, contentAlignment = Alignment.Center) {
             EmptyState(
-                "🎤", "Sin letra disponible",
-                "Coloca un archivo .lrc con el mismo nombre junto a la canción, o incrusta la letra en las etiquetas.",
-            )
+                "", "Sin letra local",
+                "No se encontró un archivo .lrc ni letra incrustada.",
+                icon = Icons.Rounded.Lyrics,
+            ) {
+                if (ctl.current != null) {
+                    GradientButton("Buscar en LRCLIB", { ctl.fetchOnlineLyrics() }, icon = Icons.Rounded.CloudDownload)
+                }
+            }
+        }
+        is LyricsState.NotFound -> Box(modifier, contentAlignment = Alignment.Center) {
+            EmptyState(
+                "", "Sin resultados",
+                l.message,
+                icon = Icons.Rounded.Lyrics,
+            ) {
+                if (ctl.current != null) {
+                    GhostButton("Reintentar en LRCLIB", { ctl.fetchOnlineLyrics() }, icon = Icons.Rounded.Refresh)
+                }
+            }
         }
         is LyricsState.Plain -> Column(modifier.verticalScroll(rememberScrollState())) {
             Text(l.text, fontSize = if (big) 18.sp else 14.sp, lineHeight = if (big) 30.sp else 22.sp, color = c.text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -143,9 +168,9 @@ fun LyricsView(modifier: Modifier, big: Boolean) {
                             },
                         )
                         Text(
-                            line.text.ifBlank { "♪" },
-                            style = if (active) TextStyle(brush = Brush.horizontalGradient(listOf(c.primary, c.secondary)), fontSize = if (big) 26.sp else 19.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
-                            else TextStyle(color = col, fontSize = if (big) 20.sp else 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center),
+                            line.text.ifBlank { "—" },
+                            style = if (active) TextStyle(color = c.aoiInk, fontSize = if (big) 24.sp else 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                            else TextStyle(color = col, fontSize = if (big) 18.sp else 14.sp, fontWeight = FontWeight.Normal, textAlign = TextAlign.Center),
                             modifier = Modifier.fillMaxWidth().scale(scale).padding(vertical = if (big) 9.dp else 6.dp)
                                 .clickable { ctl.seek(line.timeMs) }.handCursor(),
                         )

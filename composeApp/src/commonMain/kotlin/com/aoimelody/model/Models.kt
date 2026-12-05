@@ -72,9 +72,9 @@ enum class RepeatMode { OFF, ALL, ONE }
 data class Settings(
     val themeId: String = "aoi",
     val accentHue: Float = -1f,
-    val sakura: Boolean = true,
+    val sakura: Boolean = false,
     val petalCount: Int = 22,
-    val animatedBackground: Boolean = true,
+    val animatedBackground: Boolean = false,
     val artBackdrop: Boolean = true,
     val visualizerStyle: Int = 0,
     val nowPlayingStyle: Int = 0,

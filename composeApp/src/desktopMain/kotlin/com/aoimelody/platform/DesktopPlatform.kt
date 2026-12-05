@@ -2,7 +2,11 @@ package com.aoimelody.platform
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.platform.Font
 import com.aoimelody.audio.JavaSoundEngine
+import com.aoimelody.core.AoiFonts
 import com.aoimelody.core.AudioEngine
 import com.aoimelody.core.PlatformServices
 import com.aoimelody.model.Track
@@ -13,13 +17,29 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.jetbrains.skia.Data
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
+import org.jetbrains.skia.svg.SVGDOM
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
+import java.net.URI
+import java.net.URLEncoder
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.nio.charset.Charset
+import java.security.MessageDigest
+import java.time.Duration
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.atomic.AtomicInteger
@@ -29,13 +49,55 @@ class DesktopPlatform : PlatformServices {
     override val audio: AudioEngine = JavaSoundEngine()
     override val supportedExtensions = com.aoimelody.audio.Ffmpeg.javaSoundExtensions + com.aoimelody.audio.Ffmpeg.extraExtensions
     override val appIcon: ImageBitmap by lazy {
-        val bytes = DesktopPlatform::class.java.getResourceAsStream("/aoi_icon.png")!!.use { it.readBytes() }
-        Image.makeFromEncoded(bytes).toComposeImageBitmap()
+        val svgBytes = DesktopPlatform::class.java.getResourceAsStream("/app-icon-dark.svg")?.use { it.readBytes() }
+        if (svgBytes != null) {
+            val dom = SVGDOM(Data.makeFromBytes(svgBytes))
+            val size = 256
+            dom.setContainerSize(size.toFloat(), size.toFloat())
+            val surface = Surface.makeRasterN32Premul(size, size)
+            dom.render(surface.canvas)
+            surface.makeImageSnapshot().toComposeImageBitmap()
+        } else {
+            val bytes = DesktopPlatform::class.java.getResourceAsStream("/aoi_icon.png")!!.use { it.readBytes() }
+            Image.makeFromEncoded(bytes).toComposeImageBitmap()
+        }
+    }
+    override val fonts: AoiFonts by lazy {
+        AoiFonts(
+            sans = FontFamily(
+                Font(resource = "fonts/Oxygen-Light.ttf", weight = FontWeight.Light),
+                Font(resource = "fonts/Oxygen-Regular.ttf", weight = FontWeight.Normal),
+                Font(resource = "fonts/Oxygen-Bold.ttf", weight = FontWeight.SemiBold),
+                Font(resource = "fonts/Oxygen-Bold.ttf", weight = FontWeight.Bold),
+                Font(resource = "fonts/Oxygen-Bold.ttf", weight = FontWeight.ExtraBold),
+                Font(resource = "fonts/Oxygen-Bold.ttf", weight = FontWeight.Black),
+            ),
+            jp = FontFamily(
+                Font(resource = "fonts/KaiseiDecol-Regular.ttf", weight = FontWeight.Normal),
+                Font(resource = "fonts/KaiseiDecol-Medium.ttf", weight = FontWeight.Medium),
+                Font(resource = "fonts/KaiseiDecol-Bold.ttf", weight = FontWeight.Bold),
+                Font(resource = "fonts/KaiseiDecol-Bold.ttf", weight = FontWeight.ExtraBold),
+                Font(resource = "fonts/KaiseiDecol-Bold.ttf", weight = FontWeight.Black),
+            ),
+            script = FontFamily(
+                Font(resource = "fonts/DancingScript-Bold.ttf", weight = FontWeight.Bold),
+            ),
+            glyph = FontFamily(
+                Font(resource = "fonts/Stick-Regular.ttf", weight = FontWeight.Normal),
+            ),
+        )
     }
 
     val dataDir: File = File(System.getenv("APPDATA") ?: System.getProperty("user.home"), "AoiMelody").apply { mkdirs() }
     private val artDir = File(dataDir, "art").apply { mkdirs() }
+    private val lyricsCacheDir = File(dataDir, "lyrics").apply { mkdirs() }
     private val metadata = MetadataReader(artDir)
+    private val httpClient: HttpClient by lazy {
+        HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build()
+    }
 
     private val artCache = object : LinkedHashMap<String, ImageBitmap>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > 400
@@ -132,7 +194,80 @@ class DesktopPlatform : PlatformServices {
         val base = f.nameWithoutExtension
         val candidates = listOf(File(dir, "$base.lrc"), File(dir, "$base.LRC"), File(File(dir, "lyrics"), "$base.lrc"), File(dir, "$base.txt"))
         candidates.firstOrNull { it.exists() }?.let { return@withContext readTextSmart(it) }
-        metadata.readEmbeddedLyrics(f)
+        metadata.readEmbeddedLyrics(f)?.let { return@withContext it }
+        cachedLyricsFile(track).takeIf { it.exists() }?.let { readTextSmart(it) }
+    }
+
+    override suspend fun fetchOnlineLyrics(track: Track): String? = withContext(Dispatchers.IO) {
+        val title = track.title.trim()
+        if (title.isBlank()) return@withContext null
+        val artist = track.artist.trim()
+        val album = track.album.trim()
+        val durSec = (track.durationMs / 1000L).takeIf { it > 0 }
+
+        fun enc(v: String) = URLEncoder.encode(v, Charsets.UTF_8)
+        fun get(url: String): Pair<Int, String> {
+            val req = HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(12))
+                .header("User-Agent", "AoiMelody/1.0 (https://github.com/aoimelody)")
+                .GET()
+                .build()
+            val resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(Charsets.UTF_8))
+            return resp.statusCode() to resp.body()
+        }
+
+        fun extractLyrics(obj: JsonObject): String? {
+            val synced = obj["syncedLyrics"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            if (synced != null) return synced
+            return obj["plainLyrics"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        }
+
+        // 1) Coincidencia exacta/directa con /api/get cuando hay artista
+        if (artist.isNotBlank()) {
+            val params = buildString {
+                append("track_name=").append(enc(title))
+                append("&artist_name=").append(enc(artist))
+                if (album.isNotBlank()) append("&album_name=").append(enc(album))
+                if (durSec != null) append("&duration=").append(durSec)
+            }
+            val (code, body) = get("https://lrclib.net/api/get?$params")
+            if (code == 200) {
+                val obj = Json.parseToJsonElement(body).jsonObject
+                extractLyrics(obj)?.let { lrc ->
+                    cachedLyricsFile(track).writeText(lrc, Charsets.UTF_8)
+                    return@withContext lrc
+                }
+            }
+        }
+
+        // 2) Búsqueda flexible con /api/search
+        val searchParams = if (artist.isNotBlank()) {
+            "track_name=${enc(title)}&artist_name=${enc(artist)}"
+        } else {
+            "q=${enc(title)}"
+        }
+        val (searchCode, searchBody) = get("https://lrclib.net/api/search?$searchParams")
+        if (searchCode == 200) {
+            val items = Json.parseToJsonElement(searchBody).jsonArray.mapNotNull { runCatching { it.jsonObject }.getOrNull() }
+            val best = items.sortedWith(
+                compareByDescending<JsonObject> { !it["syncedLyrics"]?.jsonPrimitive?.contentOrNull.isNullOrBlank() }
+                    .thenBy { obj ->
+                        val d = obj["duration"]?.jsonPrimitive?.doubleOrNull
+                        if (durSec != null && d != null) kotlin.math.abs(d - durSec) else 9999.0
+                    },
+            ).firstNotNullOfOrNull { extractLyrics(it) }
+            if (best != null) {
+                cachedLyricsFile(track).writeText(best, Charsets.UTF_8)
+                return@withContext best
+            }
+        }
+        null
+    }
+
+    private fun cachedLyricsFile(track: Track): File {
+        val digest = MessageDigest.getInstance("SHA-1").digest(track.id.toByteArray(Charsets.UTF_8))
+        val hex = digest.joinToString("") { "%02x".format(it) }
+        return File(lyricsCacheDir, "$hex.lrc")
     }
 
     private fun readTextSmart(f: File): String {

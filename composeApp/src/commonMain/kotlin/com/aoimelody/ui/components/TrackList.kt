@@ -21,7 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.aoimelody.ui.theme.AoiSquircleShape as RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -66,7 +66,17 @@ import com.aoimelody.core.formatTime
 import com.aoimelody.model.Track
 import com.aoimelody.ui.theme.LocalAoi
 
-enum class SortKey(val label: String) { DEFAULT("Predeterminado"), TITLE("Título"), ARTIST("Artista"), ALBUM("Álbum"), PLAYS("Reproducciones"), DURATION("Duración"), ADDED("Añadido") }
+enum class SortKey(val label: String) {
+    DEFAULT("Predeterminado"),
+    TITLE("Título"),
+    ARTIST("Artista"),
+    ALBUM("Álbum"),
+    FOLDER("Carpeta"),
+    PLAYS("Reproducciones"),
+    DURATION("Duración"),
+    ADDED("Fecha de adición"),
+    SIZE("Tamaño"),
+}
 
 /** Lista de pistas con cabecera ordenable, menú contextual y doble clic para reproducir. */
 @Composable
@@ -77,33 +87,46 @@ fun TrackList(
     numbered: Boolean = false,
     playlistId: String? = null,
     sortable: Boolean = true,
+    sortKey: SortKey? = null,
+    ascending: Boolean? = null,
+    onSortChange: ((SortKey, Boolean) -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 32.dp),
     header: LazyListScope.(sortedIds: List<String>) -> Unit = {},
 ) {
     val ctl = LocalController.current
-    var sort by remember { mutableStateOf(SortKey.DEFAULT) }
-    var asc by remember { mutableStateOf(true) }
-    val sorted = remember(tracks, sort, asc, if (sort == SortKey.PLAYS) ctl.user.size else 0) {
-        val base = when (sort) {
+    var localSort by remember { mutableStateOf(SortKey.DEFAULT) }
+    var localAscending by remember { mutableStateOf(true) }
+    val activeSort = sortKey ?: localSort
+    val activeAscending = ascending ?: localAscending
+    fun updateSort(key: SortKey, isAscending: Boolean) {
+        if (onSortChange != null) {
+            onSortChange(key, isAscending)
+        } else {
+            localSort = key
+            localAscending = isAscending
+        }
+    }
+    val sorted = remember(tracks, activeSort, activeAscending, ctl.user) {
+        val base = when (activeSort) {
             SortKey.DEFAULT -> tracks
             SortKey.TITLE -> tracks.sortedBy { it.title.lowercase() }
             SortKey.ARTIST -> tracks.sortedBy { it.artistName.lowercase() }
             SortKey.ALBUM -> tracks.sortedWith(compareBy({ it.albumName.lowercase() }, { it.discNo }, { it.trackNo }))
+            SortKey.FOLDER -> tracks.sortedBy { it.folder.lowercase() }
             SortKey.PLAYS -> tracks.sortedBy { ctl.user[it.id]?.playCount ?: 0 }
             SortKey.DURATION -> tracks.sortedBy { it.durationMs }
             SortKey.ADDED -> tracks.sortedBy { it.addedAt }
+            SortKey.SIZE -> tracks.sortedBy { it.fileSize }
         }
-        if (asc || sort == SortKey.DEFAULT) base else base.reversed()
+        if (activeAscending || activeSort == SortKey.DEFAULT) base else base.reversed()
     }
     val ids = remember(sorted) { sorted.map { it.id } }
     val state = rememberLazyListState()
     LazyColumn(modifier, state = state, contentPadding = contentPadding) {
         header(ids)
         item {
-            TrackHeaderRow(showAlbum, sortable, sort, asc) { k ->
-                if (sort == k) {
-                    if (!asc) { sort = SortKey.DEFAULT; asc = true } else asc = false
-                } else { sort = k; asc = k != SortKey.PLAYS && k != SortKey.ADDED }
+            TrackHeaderRow(showAlbum, sortable, activeSort, activeAscending) { key ->
+                updateSort(key, if (activeSort == key) !activeAscending else activeAscending)
             }
         }
         itemsIndexed(sorted, key = { i, t -> t.id + "#" + i }) { i, t ->
@@ -125,8 +148,8 @@ private fun TrackHeaderRow(showAlbum: Boolean, sortable: Boolean, sort: SortKey,
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (align == TextAlign.End) androidx.compose.foundation.layout.Arrangement.End else androidx.compose.foundation.layout.Arrangement.Start,
         ) {
-            Text(text.uppercase(), fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold, color = if (key != null && sort == key) c.primary else c.text3)
-            if (key != null && sort == key) Icon(if (asc) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward, null, tint = c.primary, modifier = Modifier.size(12.dp))
+            Text(text, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (key != null && sort == key) c.aoiInk else c.inkMuted)
+            if (key != null && sort == key) Icon(if (asc) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward, null, tint = c.aoiInk, modifier = Modifier.size(12.dp))
         }
     }
     Column {
@@ -138,7 +161,7 @@ private fun TrackHeaderRow(showAlbum: Boolean, sortable: Boolean, sort: SortKey,
             if (showAlbum) H("Álbum", SortKey.ALBUM, Modifier.weight(2f))
             H("Plays", SortKey.PLAYS, Modifier.width(64.dp), TextAlign.End)
             Spacer(Modifier.width(44.dp))
-            H("⏱", SortKey.DURATION, Modifier.width(56.dp), TextAlign.End)
+            H("Duración", SortKey.DURATION, Modifier.width(64.dp), TextAlign.End)
             Spacer(Modifier.width(40.dp))
         }
         HorizontalDivider(color = c.borderSoft)

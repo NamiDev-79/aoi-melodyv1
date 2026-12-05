@@ -17,8 +17,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.aoimelody.ui.theme.AoiSquircleShape as RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -34,8 +35,11 @@ import com.aoimelody.core.LocalPlatform
 import com.aoimelody.core.RightPanel
 import com.aoimelody.core.Screen
 import com.aoimelody.core.WindowChrome
+import com.aoimelody.ui.components.AoiIsotipo
 import com.aoimelody.ui.components.AppBackground
 import com.aoimelody.ui.components.LocalController
+import com.aoimelody.ui.theme.AoiRadius
+import com.aoimelody.ui.theme.AoiSpace
 import com.aoimelody.ui.screens.AchievementsScreen
 import com.aoimelody.ui.screens.AlbumDetailScreen
 import com.aoimelody.ui.screens.AlbumsScreen
@@ -73,7 +77,7 @@ fun AoiProviders(ctl: AppController, content: @Composable () -> Unit) {
         LocalPlatform provides ctl.platform,
         LocalDensity provides Density(density.density * ctl.settings.uiScale, density.fontScale),
     ) {
-        AoiMelodyTheme(ctl.activeTheme()) { content() }
+        AoiMelodyTheme(ctl.activeTheme(), ctl.platform.fonts) { content() }
     }
 }
 
@@ -154,14 +158,14 @@ private fun ScreenHost() {
 private fun DropOverlay() {
     val c = LocalAoi.current
     Box(
-        Modifier.fillMaxSize().background(c.bg.copy(alpha = 0.75f)).padding(40.dp)
-            .border(3.dp, c.primary, RoundedCornerShape(28.dp)),
+        Modifier.fillMaxSize().background(c.surfaceBase.copy(alpha = 0.86f)).padding(AoiSpace.s8)
+            .border(2.dp, c.aoiInk, RoundedCornerShape(AoiRadius.lg)),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("🎶", fontSize = 72.sp)
-            Text("Suelta tu música aquí", fontSize = 28.sp, fontWeight = FontWeight.Black, color = c.text)
-            Text("Archivos para reproducir · carpetas para añadir a la biblioteca", fontSize = 14.sp, color = c.text2)
+            AoiIsotipo(Modifier.size(72.dp))
+            Text("Suelta tu música aquí", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.padding(top = AoiSpace.s4))
+            Text("Archivos para reproducir · carpetas para añadir a la biblioteca", fontSize = 14.sp, color = c.inkMuted)
         }
     }
 }

@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.aoimelody.ui.theme.AoiSquircleShape as RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -31,9 +31,11 @@ import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CropSquare
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FilterNone
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Remove
@@ -65,32 +67,33 @@ import com.aoimelody.core.Screen
 import com.aoimelody.core.SmartList
 import com.aoimelody.core.StatsEngine
 import com.aoimelody.core.WindowChrome
+import com.aoimelody.ui.components.AoiIsotipo
 import com.aoimelody.ui.components.AoiTextField
-import com.aoimelody.ui.components.rememberAppIcon
+import com.aoimelody.ui.components.AoiWordmark
 import com.aoimelody.ui.components.IconBtn
 import com.aoimelody.ui.components.LocalController
 import com.aoimelody.ui.components.ProgressLine
 import com.aoimelody.ui.components.handCursor
+import com.aoimelody.ui.theme.AoiRadius
+import com.aoimelody.ui.theme.AoiSpace
 import com.aoimelody.ui.theme.LocalAoi
+import com.aoimelody.ui.theme.LocalAoiFonts
 
 @Composable
 fun TitleBar(chrome: WindowChrome) {
     val ctl = LocalController.current
     val c = LocalAoi.current
+    val fonts = LocalAoiFonts.current
     Box(Modifier.fillMaxWidth().height(54.dp)) {
         chrome.dragArea(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize()) }
         Row(Modifier.fillMaxSize().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(236.dp), contentAlignment = Alignment.CenterStart) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val icon = rememberAppIcon()
-                    androidx.compose.foundation.Image(icon, null, Modifier.size(30.dp).shadow(10.dp, RoundedCornerShape(9.dp), ambientColor = c.primary, spotColor = c.primary))
+                    AoiIsotipo(Modifier.size(30.dp), compact = true)
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text(
-                            "AoiMelody",
-                            style = TextStyle(brush = c.accentBrushH, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp),
-                        )
-                        Text("青い旋律 · J-POP PLAYER", fontSize = 8.sp, letterSpacing = 2.sp, color = c.text3, fontWeight = FontWeight.Bold)
+                        AoiWordmark(fontSize = 20.sp)
+                        Text("青い旋律", fontFamily = fonts.jp, fontSize = 10.sp, color = c.inkMuted)
                     }
                 }
             }
@@ -102,35 +105,44 @@ fun TitleBar(chrome: WindowChrome) {
                     ctl.search = it
                     if (it.isNotBlank() && ctl.ui.screen != Screen.Search) ctl.ui.go(Screen.Search)
                 },
-                placeholder = "Buscar canciones, artistas, álbumes…  (Ctrl+F)",
+                placeholder = "Buscar canciones, artistas, álbumes (Ctrl+F)",
                 modifier = Modifier.width(400.dp).focusRequester(ctl.ui.searchFocus),
-                leading = { Icon(Icons.Rounded.Search, null, tint = c.text3, modifier = Modifier.size(18.dp)) },
+                leading = { Icon(Icons.Rounded.Search, null, tint = c.inkMuted, modifier = Modifier.size(18.dp)) },
             )
             Spacer(Modifier.weight(1f))
             val streak = remember(ctl.events.size) { StatsEngine.streaks(ctl.events).first }
             Row(
-                Modifier.clip(RoundedCornerShape(50))
-                    .background(Brush.linearGradient(listOf(Color(0xFFFF6B35), Color(0xFFF7B731))))
+                Modifier.clip(CircleShape)
+                    .background(c.surfaceRaised)
+                    .border(1.dp, c.line, CircleShape)
                     .clickable { ctl.ui.go(Screen.Stats) }.handCursor()
                     .padding(horizontal = 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("🔥 $streak", color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp)
-                Text(if (streak == 1) " día" else " días", color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp)
+                Icon(Icons.Rounded.LocalFireDepartment, null, tint = c.aoiInk, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    "$streak ${if (streak == 1) "día" else "días"}",
+                    style = TextStyle(fontFamily = fonts.sans, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = c.ink, fontFeatureSettings = "tnum"),
+                )
             }
             Spacer(Modifier.width(8.dp))
             val li = ctl.levelInfo
             val title = Levels.title(li.level)
             Row(
-                Modifier.clip(RoundedCornerShape(50)).background(c.primary.copy(alpha = 0.14f))
-                    .border(1.dp, c.border, RoundedCornerShape(50))
+                Modifier.clip(CircleShape)
+                    .background(c.surfaceRaised)
+                    .border(1.dp, c.line, CircleShape)
                     .clickable { ctl.ui.go(Screen.Achievements) }.handCursor()
                     .padding(horizontal = 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Lv ${li.level}", color = c.primary, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                Text(
+                    "Nivel ${li.level}",
+                    style = TextStyle(fontFamily = fonts.sans, color = c.aoiInk, fontWeight = FontWeight.Bold, fontSize = 12.sp, fontFeatureSettings = "tnum"),
+                )
                 Spacer(Modifier.width(6.dp))
-                Text(title.jp, color = c.text2, fontSize = 11.sp)
+                Text(title.jp, fontFamily = fonts.jp, color = c.inkMuted, fontSize = 11.sp)
             }
             Spacer(Modifier.width(14.dp))
             WindowButton(Icons.Rounded.Remove, onClick = chrome.minimize)
@@ -162,24 +174,26 @@ fun Sidebar(modifier: Modifier) {
     val c = LocalAoi.current
     val screen = ctl.ui.screen
     Column(modifier.padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 10.dp)) {
-        NavItem(Icons.Rounded.Home, "Inicio", "ホーム", screen == Screen.Home) { ctl.ui.root(Screen.Home) }
-        SideLabel("Biblioteca", "ライブラリ")
-        NavItem(Icons.Rounded.MusicNote, "Canciones", "曲", screen == Screen.Songs, badge = ctl.tracks.size.takeIf { it > 0 }?.toString()) { ctl.ui.root(Screen.Songs) }
-        NavItem(Icons.Rounded.Album, "Álbumes", "アルバム", screen == Screen.Albums || screen is Screen.AlbumDetail) { ctl.ui.root(Screen.Albums) }
-        NavItem(Icons.Rounded.Mic, "Artistas", "アーティスト", screen == Screen.Artists || screen is Screen.ArtistDetail) { ctl.ui.root(Screen.Artists) }
-        NavItem(Icons.Rounded.Category, "Géneros", "ジャンル", screen == Screen.Genres || screen is Screen.GenreDetail) { ctl.ui.root(Screen.Genres) }
-        NavItem(Icons.Rounded.Folder, "Carpetas", "フォルダ", screen == Screen.Folders || screen is Screen.FolderDetail) { ctl.ui.root(Screen.Folders) }
-        SideLabel("Tú", "あなた")
-        NavItem(Icons.Rounded.BarChart, "Estadísticas", "統計", screen == Screen.Stats) { ctl.ui.root(Screen.Stats) }
-        NavItem(Icons.Rounded.EmojiEvents, "Logros", "実績", screen == Screen.Achievements) { ctl.ui.root(Screen.Achievements) }
-        NavItem(Icons.Rounded.Settings, "Ajustes", "設定", screen == Screen.Settings) { ctl.ui.root(Screen.Settings) }
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp, start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("PLAYLISTS", fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Black, color = c.text3, modifier = Modifier.weight(1f).clickable { ctl.ui.root(Screen.Playlists) }.handCursor())
-            IconBtn(Icons.Rounded.Add, { ctl.ui.dialog = DialogState.NewPlaylist() }, size = 26.dp, iconSize = 16.dp)
-        }
-        LazyColumn(Modifier.weight(1f)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             item {
-                PlaylistNav("💖", "Favoritas", screen == Screen.SmartDetail(SmartList.FAVORITES)) { ctl.ui.go(Screen.SmartDetail(SmartList.FAVORITES)) }
+                NavItem(Icons.Rounded.Home, "Inicio", "ホーム", screen == Screen.Home) { ctl.ui.root(Screen.Home) }
+                SideLabel("Biblioteca", "ライブラリ")
+                NavItem(Icons.Rounded.MusicNote, "Canciones", "曲", screen == Screen.Songs, badge = ctl.tracks.size.takeIf { it > 0 }?.toString()) { ctl.ui.root(Screen.Songs) }
+                NavItem(Icons.Rounded.Album, "Álbumes", "アルバム", screen == Screen.Albums || screen is Screen.AlbumDetail) { ctl.ui.root(Screen.Albums) }
+                NavItem(Icons.Rounded.Mic, "Artistas", "アーティスト", screen == Screen.Artists || screen is Screen.ArtistDetail) { ctl.ui.root(Screen.Artists) }
+                NavItem(Icons.Rounded.Category, "Géneros", "ジャンル", screen == Screen.Genres || screen is Screen.GenreDetail) { ctl.ui.root(Screen.Genres) }
+                NavItem(Icons.Rounded.Folder, "Carpetas", "フォルダ", screen == Screen.Folders || screen is Screen.FolderDetail) { ctl.ui.root(Screen.Folders) }
+                SideLabel("Tú", "あなた")
+                NavItem(Icons.Rounded.BarChart, "Estadísticas", "統計", screen == Screen.Stats) { ctl.ui.root(Screen.Stats) }
+                NavItem(Icons.Rounded.EmojiEvents, "Logros", "実績", screen == Screen.Achievements) { ctl.ui.root(Screen.Achievements) }
+                NavItem(Icons.Rounded.Settings, "Ajustes", "設定", screen == Screen.Settings) { ctl.ui.root(Screen.Settings) }
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp, start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Playlists", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.inkMuted, modifier = Modifier.weight(1f).clickable { ctl.ui.root(Screen.Playlists) }.handCursor())
+                    IconBtn(Icons.Rounded.Add, { ctl.ui.dialog = DialogState.NewPlaylist() }, size = 26.dp, iconSize = 16.dp)
+                }
+            }
+            item {
+                PlaylistNav(null, "Favoritas", screen == Screen.SmartDetail(SmartList.FAVORITES), icon = Icons.Rounded.Favorite) { ctl.ui.go(Screen.SmartDetail(SmartList.FAVORITES)) }
             }
             items(ctl.playlists, key = { it.id }) { p ->
                 PlaylistNav(p.emoji, p.name, screen == Screen.PlaylistDetail(p.id)) { ctl.ui.go(Screen.PlaylistDetail(p.id)) }
@@ -200,27 +214,28 @@ fun Sidebar(modifier: Modifier) {
 @Composable
 private fun SideLabel(text: String, jp: String) {
     val c = LocalAoi.current
+    val fonts = LocalAoiFonts.current
     Row(Modifier.padding(start = 12.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
-        Text(text.uppercase(), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Black, color = c.text3)
+        Text(text, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.inkMuted)
         Spacer(Modifier.width(6.dp))
-        Text(jp, fontSize = 9.sp, color = c.text3.copy(alpha = 0.7f))
+        Text(jp, fontFamily = fonts.jp, fontSize = 10.sp, color = c.inkMuted.copy(alpha = 0.72f))
     }
 }
 
 @Composable
 private fun NavItem(icon: ImageVector, label: String, jp: String, selected: Boolean, badge: String? = null, onClick: () -> Unit) {
     val c = LocalAoi.current
+    val fonts = LocalAoiFonts.current
     val src = remember { MutableInteractionSource() }
     val hovered by src.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(AoiRadius.md)
     Row(
         Modifier.fillMaxWidth().padding(vertical = 1.dp)
-            .then(if (selected) Modifier.shadow(10.dp, shape, ambientColor = c.primary, spotColor = c.primary) else Modifier)
             .clip(shape)
             .then(
                 when {
-                    selected -> Modifier.background(Brush.horizontalGradient(listOf(c.primary.copy(alpha = 0.95f), c.secondary.copy(alpha = 0.8f))))
-                    hovered -> Modifier.background(c.text.copy(alpha = 0.06f))
+                    selected -> Modifier.background(c.aoi)
+                    hovered -> Modifier.background(c.surfaceSunken)
                     else -> Modifier
                 },
             )
@@ -230,29 +245,37 @@ private fun NavItem(icon: ImageVector, label: String, jp: String, selected: Bool
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = if (selected) Color.White else c.text2, modifier = Modifier.size(19.dp))
+        Icon(icon, null, tint = if (selected) c.onAoi else c.inkMuted, modifier = Modifier.size(19.dp))
         Spacer(Modifier.width(12.dp))
-        Text(label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) Color.White else c.text, modifier = Modifier.weight(1f))
-        if (badge != null) Text(badge, fontSize = 10.sp, color = if (selected) Color.White.copy(alpha = 0.85f) else c.text3)
-        else if (hovered || selected) Text(jp, fontSize = 9.sp, color = if (selected) Color.White.copy(alpha = 0.8f) else c.text3)
+        Text(label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, color = if (selected) c.onAoi else c.ink, modifier = Modifier.weight(1f))
+        if (badge != null) Text(
+            badge,
+            style = TextStyle(fontFamily = fonts.sans, fontSize = 11.sp, color = if (selected) c.onAoi.copy(alpha = 0.85f) else c.inkMuted, fontFeatureSettings = "tnum"),
+        )
+        else if (hovered || selected) Text(jp, fontFamily = fonts.jp, fontSize = 10.sp, color = if (selected) c.onAoi.copy(alpha = 0.85f) else c.inkMuted)
     }
 }
 
 @Composable
-private fun PlaylistNav(emoji: String, name: String, selected: Boolean, onClick: () -> Unit) {
+private fun PlaylistNav(emoji: String?, name: String, selected: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
     val c = LocalAoi.current
     val src = remember { MutableInteractionSource() }
     val hovered by src.collectIsHoveredAsState()
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .background(if (selected) c.primary.copy(alpha = 0.16f) else if (hovered) c.text.copy(alpha = 0.05f) else Color.Transparent)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AoiRadius.md))
+            .background(if (selected) c.surfaceRaised else if (hovered) c.surfaceSunken else Color.Transparent)
+            .then(if (selected) Modifier.border(1.dp, c.line, RoundedCornerShape(AoiRadius.md)) else Modifier)
             .hoverable(src).clickable(interactionSource = src, indication = null, onClick = onClick).handCursor()
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(emoji, fontSize = 14.sp)
+        if (icon != null) {
+            Icon(icon, null, tint = if (selected) c.aoiInk else c.inkMuted, modifier = Modifier.size(16.dp))
+        } else {
+            Text(emoji ?: "", fontSize = 14.sp)
+        }
         Spacer(Modifier.width(10.dp))
-        Text(name, fontSize = 13.sp, color = if (selected) c.primary else c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, color = if (selected) c.aoiInk else c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -260,24 +283,26 @@ private fun PlaylistNav(emoji: String, name: String, selected: Boolean, onClick:
 private fun ProfileCard() {
     val ctl = LocalController.current
     val c = LocalAoi.current
+    val fonts = LocalAoiFonts.current
     val li = ctl.levelInfo
     val pet = Pets.byId(ctl.profile.petId)
     val (_, acc) = Pets.stage(li.level)
+    val shape = RoundedCornerShape(AoiRadius.lg)
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp))
-            .background(c.glass).border(1.dp, c.border, RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth().padding(top = AoiSpace.s2).clip(shape)
+            .background(c.surfaceRaised).border(1.dp, c.line, shape)
             .clickable { ctl.ui.root(Screen.Achievements) }.handCursor()
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(c.accentBrush), contentAlignment = Alignment.Center) {
-            Text(pet.emoji, fontSize = 22.sp)
-            Text(acc, fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd))
+        Box(Modifier.size(40.dp).clip(CircleShape).background(c.surfaceSunken).border(1.dp, c.line, CircleShape), contentAlignment = Alignment.Center) {
+            Text(pet.emoji, fontSize = 20.sp)
+            Text(acc, fontSize = 10.sp, modifier = Modifier.align(Alignment.TopEnd))
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(ctl.profile.name.ifBlank { "Oyente" }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("Lv ${li.level} · ${Levels.title(li.level).es}", fontSize = 10.sp, color = c.text2)
+            Text(ctl.profile.name.ifBlank { "Oyente" }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Nivel ${li.level} · ${Levels.title(li.level).es}", fontFamily = fonts.sans, fontSize = 11.sp, color = c.inkMuted)
             Spacer(Modifier.height(4.dp))
             ProgressLine(li.progress, Modifier.fillMaxWidth(), 4.dp)
         }

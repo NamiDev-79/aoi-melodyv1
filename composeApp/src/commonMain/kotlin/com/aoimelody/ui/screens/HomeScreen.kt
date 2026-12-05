@@ -27,13 +27,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.aoimelody.ui.theme.AoiSquircleShape as RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FiberNew
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,6 +68,7 @@ import com.aoimelody.core.greeting
 import com.aoimelody.core.localDateTime
 import com.aoimelody.core.nowMs
 import com.aoimelody.model.Track
+import com.aoimelody.ui.components.AoiIsotipo
 import com.aoimelody.ui.components.Artwork
 import com.aoimelody.ui.components.GhostButton
 import com.aoimelody.ui.components.GlassCard
@@ -72,7 +77,10 @@ import com.aoimelody.ui.components.HoverBox
 import com.aoimelody.ui.components.LocalController
 import com.aoimelody.ui.components.ProgressLine
 import com.aoimelody.ui.components.SectionTitle
+import com.aoimelody.ui.theme.AoiRadius
+import com.aoimelody.ui.theme.AoiSpace
 import com.aoimelody.ui.theme.LocalAoi
+import com.aoimelody.ui.theme.LocalAoiFonts
 
 @Composable
 fun HomeScreen() {
@@ -120,15 +128,15 @@ fun HomeScreen() {
             Spacer(Modifier.height(30.dp))
             SectionTitle("Descubre", "発見")
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                MixTile("🎲", "Mix aleatorio", "Toda tu biblioteca", Modifier.weight(1f)) { ctl.playTracks(ctl.tracks.map { it.id }, shuffle = true) }
-                MixTile("🌱", "Sin escuchar", "Canciones nuevas para ti", Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s4)) {
+                MixTile(Icons.Rounded.Shuffle, "Mix aleatorio", "Toda tu biblioteca", Modifier.weight(1f)) { ctl.playTracks(ctl.tracks.map { it.id }, shuffle = true) }
+                MixTile(Icons.Rounded.FiberNew, "Sin escuchar", "Canciones nuevas para ti", Modifier.weight(1f)) {
                     ctl.playTracks(ctl.smartTracks(SmartList.NEVER).map { it.id }, shuffle = true)
                 }
-                MixTile("💖", "Favoritas", "Tus canciones con corazón", Modifier.weight(1f)) {
+                MixTile(Icons.Rounded.Favorite, "Favoritas", "Tus canciones con corazón", Modifier.weight(1f)) {
                     ctl.playTracks(ctl.smartTracks(SmartList.FAVORITES).map { it.id }, shuffle = true)
                 }
-                MixTile("⭐", "Mejor valoradas", "4 y 5 estrellas", Modifier.weight(1f)) {
+                MixTile(Icons.Rounded.Star, "Mejor valoradas", "4 y 5 estrellas", Modifier.weight(1f)) {
                     ctl.playTracks(ctl.smartTracks(SmartList.TOP_RATED).map { it.id }, shuffle = true)
                 }
             }
@@ -140,25 +148,26 @@ fun HomeScreen() {
 private fun HeroRow() {
     val ctl = LocalController.current
     val c = LocalAoi.current
+    val fonts = LocalAoiFonts.current
     val hour = localDateTime(nowMs()).hour
     val (jp, es) = greeting(hour)
     val todayMs = ctl.todayListenedMs()
     val streak = remember(ctl.events.size) { StatsEngine.streaks(ctl.events).first }
-    Row(Modifier.fillMaxWidth().height(230.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    val shape = RoundedCornerShape(AoiRadius.lg)
+    Row(Modifier.fillMaxWidth().height(220.dp), horizontalArrangement = Arrangement.spacedBy(AoiSpace.s4)) {
         Box(
             Modifier.weight(1.6f).fillMaxSize()
-                .shadow(24.dp, RoundedCornerShape(28.dp), ambientColor = c.primary, spotColor = c.primary)
-                .clip(RoundedCornerShape(28.dp))
-                .background(Brush.linearGradient(listOf(c.primary, c.secondary.copy(alpha = 0.9f), c.tertiary.copy(alpha = 0.7f)))),
+                .clip(shape)
+                .background(c.gradientTint)
+                .border(1.dp, c.line, shape),
         ) {
-            Text("♪", fontSize = 220.sp, color = Color.White.copy(alpha = 0.1f), modifier = Modifier.align(Alignment.CenterEnd).offset(x = (-10).dp, y = (-20).dp))
-            Column(Modifier.fillMaxSize().padding(28.dp)) {
-                Text(jp, fontSize = 15.sp, color = Color.White.copy(alpha = 0.85f), letterSpacing = 4.sp, fontWeight = FontWeight.Bold)
-                Text("$es, ${ctl.profile.name.ifBlank { "oyente" }}", fontSize = 34.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.fillMaxSize().padding(AoiSpace.s5)) {
+                Text(jp, fontFamily = fonts.jp, fontSize = 15.sp, color = c.aoiInk, fontWeight = FontWeight.Medium)
+                Text("$es, ${ctl.profile.name.ifBlank { "oyente" }}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Hoy: ${formatListen(todayMs)} escuchados  ·  🔥 racha de $streak ${if (streak == 1) "día" else "días"}  ·  ${ctl.tracks.size} canciones",
-                    fontSize = 13.sp, color = Color.White.copy(alpha = 0.9f),
+                    "Hoy: ${formatListen(todayMs)} escuchados · Racha de $streak ${if (streak == 1) "día" else "días"} · ${ctl.tracks.size} canciones",
+                    style = TextStyle(fontFamily = fonts.sans, fontSize = 13.sp, color = c.inkMuted, fontFeatureSettings = "tnum"),
                 )
                 Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -174,14 +183,18 @@ private fun HeroRow() {
 
 @Composable
 private fun HeroButton(text: String, icon: ImageVector, onClick: () -> Unit) {
-    HoverBox(Modifier.clip(RoundedCornerShape(50)), onClick = onClick) { hovered ->
+    val c = LocalAoi.current
+    val shape = RoundedCornerShape(AoiRadius.md)
+    HoverBox(Modifier.clip(shape), onClick = onClick) { hovered ->
         Row(
-            Modifier.background(Color.White.copy(alpha = if (hovered) 0.32f else 0.2f)).padding(horizontal = 16.dp, vertical = 9.dp),
+            Modifier.background(if (hovered) c.surfaceRaised else c.glassFill)
+                .border(1.dp, c.glassBorder, shape)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(17.dp))
+            Icon(icon, null, tint = c.aoiInk, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(7.dp))
-            Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(text, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }
     }
 }
@@ -190,6 +203,7 @@ private fun HeroButton(text: String, icon: ImageVector, onClick: () -> Unit) {
 fun PetCard(modifier: Modifier, todayMs: Long) {
     val ctl = LocalController.current
     val c = LocalAoi.current
+    val fonts = LocalAoiFonts.current
     val li = ctl.levelInfo
     val pet = Pets.byId(ctl.profile.petId)
     val (stage, acc) = Pets.stage(li.level)
@@ -197,38 +211,48 @@ fun PetCard(modifier: Modifier, todayMs: Long) {
     val mood = remember(ctl.isPlaying, ctl.current?.id, hour, todayMs / 600_000) { Pets.mood(ctl.isPlaying, hour, todayMs) }
     val inf = rememberInfiniteTransition()
     val bounce by inf.animateFloat(
-        0f, if (ctl.isPlaying) -12f else -4f,
-        infiniteRepeatable(tween(if (ctl.isPlaying) 420 else 1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        0f, if (ctl.isPlaying) -8f else -2f,
+        infiniteRepeatable(tween(if (ctl.isPlaying) 480 else 1600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
     )
     val title = Levels.title(li.level)
-    GlassCard(modifier, corner = 28.dp, padding = 20.dp) {
+    GlassCard(modifier, corner = AoiRadius.lg, padding = AoiSpace.s5) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(88.dp).clip(CircleShape).background(Brush.radialGradient(listOf(c.primary.copy(alpha = 0.35f), Color.Transparent))))
-                Text(pet.emoji, fontSize = 54.sp, modifier = Modifier.offset(y = bounce.dp))
-                Text(acc, fontSize = 22.sp, modifier = Modifier.align(Alignment.TopEnd).offset(y = bounce.dp))
-                Text(mood.first, fontSize = 18.sp, modifier = Modifier.align(Alignment.BottomStart))
+            Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(80.dp).clip(CircleShape).background(c.surfaceSunken).border(1.dp, c.line, CircleShape))
+                Text(pet.emoji, fontSize = 46.sp, modifier = Modifier.offset(y = bounce.dp))
+                Text(acc, fontSize = 18.sp, modifier = Modifier.align(Alignment.TopEnd).offset(y = bounce.dp))
+                Text(mood.first, fontSize = 16.sp, modifier = Modifier.align(Alignment.BottomStart))
             }
             Spacer(Modifier.width(14.dp))
             Column {
-                Text("${pet.name} ${pet.jp}", fontSize = 18.sp, fontWeight = FontWeight.Black, color = c.text)
-                Text("Etapa: $stage", fontSize = 12.sp, color = c.secondary, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.clip(RoundedCornerShape(12.dp, 12.dp, 12.dp, 2.dp)).background(c.text.copy(alpha = 0.06f)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                    Text(mood.second, fontSize = 12.sp, color = c.text)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(pet.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                    Text(pet.jp, fontFamily = fonts.jp, fontSize = 14.sp, color = c.inkMuted)
+                }
+                Text("Etapa: $stage", fontSize = 12.sp, color = c.aoiInk, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.clip(RoundedCornerShape(AoiRadius.md)).background(c.surfaceSunken).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Text(mood.second, fontSize = 12.sp, color = c.ink)
                 }
             }
         }
         Spacer(Modifier.weight(1f))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("Lv ${li.level}", style = TextStyle(brush = c.accentBrushH, fontSize = 26.sp, fontWeight = FontWeight.Black))
+            Text(
+                "Nivel ${li.level}",
+                style = TextStyle(fontFamily = fonts.sans, color = c.aoiInk, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+            )
             Spacer(Modifier.width(8.dp))
-            Text("${title.emoji} ${title.jp} · ${title.es}", fontSize = 12.sp, color = c.text2, modifier = Modifier.padding(bottom = 4.dp))
+            Text("${title.jp} · ${title.es}", fontFamily = fonts.jp, fontSize = 12.sp, color = c.inkMuted, modifier = Modifier.padding(bottom = 3.dp))
             Spacer(Modifier.weight(1f))
-            Text("${li.xpInLevel}/${li.xpForNext} XP", fontSize = 11.sp, color = c.text3, modifier = Modifier.padding(bottom = 4.dp))
+            Text(
+                "${li.xpInLevel}/${li.xpForNext} XP",
+                style = TextStyle(fontFamily = fonts.sans, fontSize = 11.sp, color = c.inkMuted, fontFeatureSettings = "tnum"),
+                modifier = Modifier.padding(bottom = 3.dp),
+            )
         }
         Spacer(Modifier.height(6.dp))
-        ProgressLine(li.progress, Modifier.fillMaxWidth(), 9.dp)
+        ProgressLine(li.progress, Modifier.fillMaxWidth(), 6.dp)
     }
 }
 
@@ -236,18 +260,22 @@ fun PetCard(modifier: Modifier, todayMs: Long) {
 fun MissionsCard() {
     val ctl = LocalController.current
     val c = LocalAoi.current
+    val fonts = LocalAoiFonts.current
     val missions = remember(ctl.events.size, ctl.profile.counters, ctl.liveListenedMs / 30_000) { ctl.missions() }
-    GlassCard(Modifier.fillMaxWidth(), corner = 24.dp, padding = 22.dp) {
+    GlassCard(Modifier.fillMaxWidth(), corner = AoiRadius.lg, padding = AoiSpace.s5) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("デイリーミッション", fontSize = 11.sp, color = c.secondary, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
-                Text("Misiones diarias", fontSize = 20.sp, fontWeight = FontWeight.Black, color = c.text)
+                Text("デイリーミッション", fontFamily = fonts.jp, fontSize = 12.sp, color = c.aoiInk, fontWeight = FontWeight.Medium)
+                Text("Misiones diarias", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.ink)
             }
             val done = missions.count { it.done }
-            Text("$done/3 completadas", fontSize = 12.sp, color = if (done == 3) c.success else c.text2, fontWeight = FontWeight.Bold)
+            Text(
+                "$done/3 completadas",
+                style = TextStyle(fontFamily = fonts.sans, fontSize = 12.sp, color = if (done == 3) c.aoiInk else c.inkMuted, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+            )
         }
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Spacer(Modifier.height(AoiSpace.s3))
+        Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s3)) {
             missions.forEach { MissionItem(it, Modifier.weight(1f)) }
         }
     }
@@ -256,24 +284,37 @@ fun MissionsCard() {
 @Composable
 fun MissionItem(mp: MissionProgress, modifier: Modifier) {
     val c = LocalAoi.current
-    val shape = RoundedCornerShape(18.dp)
+    val fonts = LocalAoiFonts.current
+    val shape = RoundedCornerShape(AoiRadius.lg)
     Column(
         modifier.clip(shape)
-            .background(if (mp.done) c.success.copy(alpha = 0.12f) else c.text.copy(alpha = 0.04f))
-            .border(1.dp, if (mp.done) c.success.copy(alpha = 0.5f) else c.borderSoft, shape)
-            .padding(14.dp),
+            .background(c.surfaceSunken)
+            .border(1.dp, if (mp.done) c.aoiInk else c.line, shape)
+            .padding(AoiSpace.s3),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (mp.done) "✅" else mp.mission.emoji, fontSize = 22.sp)
+            Icon(
+                if (mp.done) Icons.Rounded.CheckCircle else Icons.Rounded.AutoAwesome,
+                null,
+                tint = if (mp.done) c.aoiInk else c.inkMuted,
+                modifier = Modifier.size(18.dp),
+            )
             Spacer(Modifier.width(10.dp))
-            Text(mp.mission.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 2, modifier = Modifier.weight(1f))
+            Text(mp.mission.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 2, modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
-        ProgressLine(mp.fraction, Modifier.fillMaxWidth(), 6.dp, if (mp.done) Brush.horizontalGradient(listOf(c.success, c.success)) else null)
+        ProgressLine(mp.fraction, Modifier.fillMaxWidth(), 6.dp)
         Spacer(Modifier.height(6.dp))
         Row {
-            Text("${mp.current}/${mp.mission.target}", fontSize = 11.sp, color = c.text2, modifier = Modifier.weight(1f))
-            Text("+${mp.mission.xp} XP", fontSize = 11.sp, color = c.gold, fontWeight = FontWeight.Bold)
+            Text(
+                "${mp.current}/${mp.mission.target}",
+                style = TextStyle(fontFamily = fonts.sans, fontSize = 11.sp, color = c.inkMuted, fontFeatureSettings = "tnum"),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                "+${mp.mission.xp} XP",
+                style = TextStyle(fontFamily = fonts.sans, fontSize = 11.sp, color = c.aoiInk, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+            )
         }
     }
 }
@@ -282,15 +323,15 @@ fun MissionItem(mp: MissionProgress, modifier: Modifier) {
 private fun EmptyLibraryCard() {
     val ctl = LocalController.current
     val c = LocalAoi.current
-    Spacer(Modifier.height(26.dp))
-    GlassCard(Modifier.fillMaxWidth(), corner = 28.dp, padding = 40.dp) {
+    Spacer(Modifier.height(AoiSpace.s5))
+    GlassCard(Modifier.fillMaxWidth(), corner = AoiRadius.lg, padding = AoiSpace.s6) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("📀✨", fontSize = 64.sp)
-            Spacer(Modifier.height(10.dp))
-            Text("Tu biblioteca está vacía", fontSize = 24.sp, fontWeight = FontWeight.Black, color = c.text)
-            Text("Añade la carpeta donde guardas tu música o arrastra archivos a la ventana.", fontSize = 14.sp, color = c.text2)
-            Spacer(Modifier.height(22.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AoiIsotipo(Modifier.size(64.dp))
+            Spacer(Modifier.height(AoiSpace.s3))
+            Text("Tu biblioteca está vacía", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.ink)
+            Text("Añade la carpeta donde guardas tu música o arrastra archivos a la ventana.", fontSize = 14.sp, color = c.inkMuted)
+            Spacer(Modifier.height(AoiSpace.s4))
+            Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s3)) {
                 GradientButton("Añadir carpeta de música", { ctl.addFolder() }, icon = Icons.Rounded.CreateNewFolder)
                 GhostButton("Abrir archivos…", { ctl.addFilesDialog() }, icon = Icons.Rounded.PlayArrow)
             }
@@ -299,22 +340,27 @@ private fun EmptyLibraryCard() {
 }
 
 @Composable
-private fun MixTile(emoji: String, title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
+private fun MixTile(icon: ImageVector, title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
     val c = LocalAoi.current
+    val shape = RoundedCornerShape(AoiRadius.lg)
     HoverBox(modifier, onClick = onClick) { hovered ->
-        val scale by animateFloatAsState(if (hovered) 1.03f else 1f)
         Row(
-            Modifier.fillMaxWidth().scale(scale).clip(RoundedCornerShape(20.dp))
-                .background(if (hovered) c.primary.copy(alpha = 0.16f) else c.glass)
-                .border(1.dp, if (hovered) c.primary.copy(alpha = 0.6f) else c.border, RoundedCornerShape(20.dp))
-                .padding(16.dp),
+            Modifier.fillMaxWidth().clip(shape)
+                .background(if (hovered) c.surfaceSunken else c.surfaceRaised)
+                .border(1.dp, if (hovered) c.lineStrong else c.line, shape)
+                .padding(AoiSpace.s4),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(emoji, fontSize = 30.sp)
-            Spacer(Modifier.width(12.dp))
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(AoiRadius.md)).background(c.surfaceSunken).border(1.dp, c.line, RoundedCornerShape(AoiRadius.md)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, tint = c.aoiInk, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(AoiSpace.s3))
             Column {
-                Text(title, fontWeight = FontWeight.Black, fontSize = 14.sp, color = c.text)
-                Text(subtitle, fontSize = 11.sp, color = c.text2)
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = c.ink)
+                Text(subtitle, fontSize = 12.sp, color = c.inkMuted)
             }
         }
     }
@@ -354,29 +400,27 @@ fun MediaCard(
 ) {
     val c = LocalAoi.current
     HoverBox(Modifier.width(size), onClick = onClick) { hovered ->
-        val lift by animateFloatAsState(if (hovered) -6f else 0f)
-        Column(Modifier.offset(y = lift.dp)) {
+        Column {
             Box(Modifier.size(size)) {
-                val shape = if (round) CircleShape else RoundedCornerShape(20.dp)
+                val shape = if (round) CircleShape else RoundedCornerShape(AoiRadius.lg)
                 Artwork(
                     artPath, seed,
-                    Modifier.fillMaxSize().aspectRatio(1f).shadow(if (hovered) 22.dp else 8.dp, shape, ambientColor = c.primary, spotColor = c.primary),
+                    Modifier.fillMaxSize().aspectRatio(1f),
                     shape, sizePx = 360, iconSize = 42.dp,
                 )
                 if (hovered && onPlay != null) {
                     HoverBox(
-                        Modifier.align(Alignment.BottomEnd).padding(10.dp).size(46.dp)
-                            .shadow(12.dp, CircleShape, ambientColor = c.primary, spotColor = c.primary)
-                            .clip(CircleShape).background(c.accentBrush),
+                        Modifier.align(Alignment.BottomEnd).padding(10.dp).size(42.dp)
+                            .clip(CircleShape).background(c.aoi),
                         onClick = onPlay,
                     ) {
-                        Icon(Icons.Rounded.PlayArrow, "Reproducir", tint = Color.White, modifier = Modifier.size(26.dp).align(Alignment.Center))
+                        Icon(Icons.Rounded.PlayArrow, "Reproducir", tint = c.onAoi, modifier = Modifier.size(24.dp).align(Alignment.Center))
                     }
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, fontSize = 12.sp, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, fontSize = 12.sp, color = c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

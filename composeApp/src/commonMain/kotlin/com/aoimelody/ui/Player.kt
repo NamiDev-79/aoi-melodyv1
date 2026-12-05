@@ -1,5 +1,6 @@
 package com.aoimelody.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -33,7 +34,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.aoimelody.ui.theme.AoiSquircleShape as RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.OpenInFull
@@ -105,7 +107,11 @@ import com.aoimelody.ui.components.SpectrumVisualizer
 import com.aoimelody.ui.components.Stars
 import com.aoimelody.ui.components.handCursor
 import com.aoimelody.ui.components.rememberArtwork
+import com.aoimelody.ui.theme.AoiMotion
+import com.aoimelody.ui.theme.AoiRadius
+import com.aoimelody.ui.theme.AoiSpace
 import com.aoimelody.ui.theme.LocalAoi
+import com.aoimelody.ui.theme.LocalAoiFonts
 import kotlin.math.min
 
 @Composable
@@ -114,15 +120,14 @@ fun PlayButton(size: Dp = 46.dp) {
     val c = LocalAoi.current
     val src = remember { MutableInteractionSource() }
     val hovered by src.collectIsHoveredAsState()
-    val scale by animateFloatAsState(if (hovered) 1.08f else 1f)
+    val bg by animateColorAsState(if (hovered) c.aoiCyan else c.aoi, tween(AoiMotion.durationMs))
     Box(
-        Modifier.size(size).scale(scale)
-            .shadow(if (hovered) 22.dp else 12.dp, CircleShape, ambientColor = c.primary, spotColor = c.primary)
-            .clip(CircleShape).background(c.accentBrush)
+        Modifier.size(size)
+            .clip(CircleShape).background(bg)
             .hoverable(src).clickable(interactionSource = src, indication = null) { ctl.togglePlay() }.handCursor(),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(if (ctl.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Reproducir/Pausa", tint = Color.White, modifier = Modifier.size(size * 0.55f))
+        Icon(if (ctl.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Reproducir/Pausa", tint = c.onAoi, modifier = Modifier.size(size * 0.55f))
     }
 }
 
@@ -148,15 +153,17 @@ fun TransportControls(big: Boolean = false) {
 fun SeekRow(modifier: Modifier = Modifier) {
     val ctl = LocalController.current
     val c = LocalAoi.current
+    val fonts = LocalAoiFonts.current
     val dur = ctl.durationMs
+    val timeStyle = TextStyle(fontFamily = fonts.sans, fontSize = 11.sp, color = c.inkMuted, fontFeatureSettings = "tnum")
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text(formatTime(ctl.positionMs), fontSize = 11.sp, color = c.text2, modifier = Modifier.width(48.dp))
+        Text(formatTime(ctl.positionMs), style = timeStyle, modifier = Modifier.width(48.dp))
         AoiSlider(
             value = if (dur > 0) ctl.positionMs.toFloat() / dur else 0f,
             live = false,
             modifier = Modifier.weight(1f),
         ) { v -> if (dur > 0) ctl.seek((v * dur).toLong()) }
-        Text(formatTime(dur), fontSize = 11.sp, color = c.text2, modifier = Modifier.width(48.dp).padding(start = 8.dp))
+        Text(formatTime(dur), style = timeStyle, modifier = Modifier.width(48.dp).padding(start = 8.dp))
     }
 }
 
@@ -167,42 +174,47 @@ fun PlayerBar() {
     val c = LocalAoi.current
     val t = ctl.current
     Box(
-        Modifier.fillMaxWidth().height(96.dp).background(c.glassStrong)
+        Modifier.fillMaxWidth().height(92.dp).background(c.glassFill)
             .drawBehind {
-                drawLine(Brush.horizontalGradient(listOf(Color.Transparent, c.primary.copy(alpha = 0.7f), c.secondary.copy(alpha = 0.7f), Color.Transparent)), Offset(0f, 0f), Offset(size.width, 0f), 1.5f)
+                drawLine(c.line, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
             },
     ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().padding(horizontal = AoiSpace.s4), verticalAlignment = Alignment.CenterVertically) {
             // Pista actual
             Row(Modifier.weight(0.3f), verticalAlignment = Alignment.CenterVertically) {
                 if (t != null) {
                     val src = remember { MutableInteractionSource() }
                     val hovered by src.collectIsHoveredAsState()
                     Box(
-                        Modifier.size(62.dp).shadow(12.dp, RoundedCornerShape(14.dp), ambientColor = c.primary, spotColor = c.primary)
+                        Modifier.size(60.dp)
                             .hoverable(src).clickable(interactionSource = src, indication = null) { ctl.ui.nowPlayingOpen = true }.handCursor(),
                     ) {
-                        Artwork(t.artPath, t.albumKey, Modifier.fillMaxSize(), RoundedCornerShape(14.dp), sizePx = 160)
-                        if (hovered) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.OpenInFull, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        Artwork(t.artPath, t.albumKey, Modifier.fillMaxSize(), RoundedCornerShape(AoiRadius.md), sizePx = 160)
+                        if (hovered) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(AoiRadius.md)).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.OpenInFull, null, tint = Color.White, modifier = Modifier.size(20.dp))
                         }
                     }
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(AoiSpace.s3))
                     Column(Modifier.weight(1f, fill = false).widthIn(max = 260.dp)) {
-                        Text(t.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.text, maxLines = 1, modifier = Modifier.basicMarquee())
+                        Text(t.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, modifier = Modifier.basicMarquee())
                         Text(
-                            t.artistName, fontSize = 12.sp, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            t.artistName, fontSize = 12.sp, color = c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.clickable { ctl.ui.go(Screen.ArtistDetail(t.artistName)) }.handCursor(),
                         )
                     }
                     Spacer(Modifier.width(6.dp))
                     HeartButton(t.id, 34.dp)
                 } else {
-                    Text("🎧", fontSize = 28.sp)
-                    Spacer(Modifier.width(12.dp))
+                    Box(
+                        Modifier.size(48.dp).clip(RoundedCornerShape(AoiRadius.md)).background(c.surfaceSunken).border(1.dp, c.line, RoundedCornerShape(AoiRadius.md)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.Headphones, null, tint = c.inkMuted, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(AoiSpace.s3))
                     Column {
-                        Text("Nada sonando", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.text)
-                        Text("Elige una canción para empezar ♪", fontSize = 12.sp, color = c.text2)
+                        Text("Nada sonando", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                        Text("Elige una canción para empezar", fontSize = 12.sp, color = c.inkMuted)
                     }
                 }
             }
@@ -246,12 +258,13 @@ fun PlayerBar() {
 fun NowPlayingScreen(chrome: WindowChrome) {
     val ctl = LocalController.current
     val c = LocalAoi.current
+    val fonts = LocalAoiFonts.current
     val t = ctl.current
     var tab by remember { mutableStateOf(if (ctl.lyrics is LyricsState.None) 1 else 0) }
-    Box(Modifier.fillMaxSize().background(c.bg)) {
+    Box(Modifier.fillMaxSize().background(c.surfaceBase)) {
         val bmp = rememberArtwork(t?.artPath, 256)
-        if (bmp != null) Image(bmp, null, Modifier.fillMaxSize().blur(110.dp).alpha(if (c.dark) 0.5f else 0.4f), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0.25f), c.bg.copy(alpha = 0.6f), c.bg.copy(alpha = 0.95f)))))
+        if (bmp != null) Image(bmp, null, Modifier.fillMaxSize().blur(110.dp).alpha(if (c.dark) 0.42f else 0.28f), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c.surfaceBase.copy(alpha = 0.28f), c.surfaceBase.copy(alpha = 0.65f), c.surfaceBase.copy(alpha = 0.96f)))))
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().height(54.dp)) {
                 chrome.dragArea(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize()) }
@@ -259,8 +272,8 @@ fun NowPlayingScreen(chrome: WindowChrome) {
                     IconBtn(Icons.Rounded.KeyboardArrowDown, { ctl.ui.nowPlayingOpen = false }, size = 38.dp, iconSize = 26.dp)
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("再生中", fontSize = 11.sp, color = c.secondary, letterSpacing = 4.sp, fontWeight = FontWeight.Bold)
-                        Text("NOW PLAYING", fontSize = 13.sp, color = c.text, letterSpacing = 3.sp, fontWeight = FontWeight.Black)
+                        Text("再生中", fontFamily = fonts.jp, fontSize = 12.sp, color = c.aoiInk, fontWeight = FontWeight.Medium)
+                        Text("Reproduciendo", fontSize = 13.sp, color = c.ink, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.weight(1f))
                     IconBtn(Icons.Rounded.GraphicEq, { ctl.updateSettings { it.copy(visualizerStyle = (it.visualizerStyle + 1) % 4) } }, description = "Estilo del visualizador")
@@ -271,28 +284,28 @@ fun NowPlayingScreen(chrome: WindowChrome) {
             }
             if (t == null) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("Nada sonando todavía 🎧", fontSize = 22.sp, color = c.text2)
+                    Text("Nada sonando todavía", fontSize = 20.sp, color = c.inkMuted)
                 }
             } else {
-                Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 48.dp, vertical = 8.dp)) {
+                Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = AoiSpace.s8, vertical = AoiSpace.s2)) {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                         val art = min(maxWidth.value, maxHeight.value - 190f).coerceIn(180f, 460f).dp
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             if (ctl.settings.nowPlayingStyle == 0) Vinyl(t, ctl.isPlaying, Modifier.size(art))
                             else CoverArt(t, ctl.isPlaying, Modifier.size(art))
-                            Spacer(Modifier.height(22.dp))
+                            Spacer(Modifier.height(AoiSpace.s5))
                             Text(
                                 t.title, maxLines = 1, modifier = Modifier.widthIn(max = art + 120.dp).basicMarquee(),
-                                style = TextStyle(brush = Brush.horizontalGradient(listOf(c.text, c.primary, c.secondary)), fontSize = 30.sp, fontWeight = FontWeight.Black),
+                                fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink,
                             )
                             Text(
                                 t.artistName + "  ·  " + t.albumName + if (t.year > 0) "  ·  ${t.year}" else "",
-                                fontSize = 14.sp, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                fontSize = 14.sp, color = c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.widthIn(max = art + 120.dp),
                             )
                             Spacer(Modifier.height(10.dp))
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Badge(t.format.ifBlank { "AUDIO" })
+                                Badge(t.format.ifBlank { "Audio" })
                                 if (t.sampleRate > 0) Badge("${t.sampleRate / 1000.0} kHz")
                                 if (t.bitrate > 0) Badge("${t.bitrate} kbps")
                                 HeartButton(t.id, 34.dp)
@@ -301,11 +314,11 @@ fun NowPlayingScreen(chrome: WindowChrome) {
                             }
                         }
                     }
-                    Spacer(Modifier.width(36.dp))
+                    Spacer(Modifier.width(AoiSpace.s6))
                     Column(
                         Modifier.weight(1f).fillMaxHeight().padding(vertical = 10.dp)
-                            .clip(RoundedCornerShape(26.dp)).background(c.glass).border(1.dp, c.border, RoundedCornerShape(26.dp))
-                            .padding(18.dp),
+                            .clip(RoundedCornerShape(AoiRadius.lg)).background(c.glassFill).border(1.dp, c.glassBorder, RoundedCornerShape(AoiRadius.lg))
+                            .padding(AoiSpace.s4),
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Chip("歌詞 · Letra", tab == 0, { tab = 0; ctl.noteLyricsViewed() })
@@ -330,8 +343,8 @@ fun NowPlayingScreen(chrome: WindowChrome) {
 private fun Badge(text: String) {
     val c = LocalAoi.current
     Text(
-        text, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = c.primary, letterSpacing = 1.sp,
-        modifier = Modifier.clip(RoundedCornerShape(6.dp)).border(1.dp, c.primary.copy(alpha = 0.5f), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
+        text, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.aoiInk,
+        modifier = Modifier.clip(RoundedCornerShape(AoiRadius.sm)).border(1.dp, c.line, RoundedCornerShape(AoiRadius.sm)).padding(horizontal = 7.dp, vertical = 3.dp),
     )
 }
 
@@ -339,12 +352,12 @@ private fun Badge(text: String) {
 fun CoverArt(t: Track, playing: Boolean, modifier: Modifier) {
     val c = LocalAoi.current
     val inf = rememberInfiniteTransition()
-    val breathe by inf.animateFloat(1f, 1.025f, infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse))
+    val breathe by inf.animateFloat(1f, 1.02f, infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse))
     Box(modifier.scale(if (playing) breathe else 1f)) {
         Artwork(
             t.artPath, t.albumKey,
-            Modifier.fillMaxSize().shadow(40.dp, RoundedCornerShape(28.dp), ambientColor = c.primary, spotColor = c.secondary),
-            RoundedCornerShape(28.dp), sizePx = 900, iconSize = 80.dp,
+            Modifier.fillMaxSize().shadow(24.dp, RoundedCornerShape(AoiRadius.lg), ambientColor = Color.Black.copy(alpha = 0.24f), spotColor = Color.Black.copy(alpha = 0.24f)),
+            RoundedCornerShape(AoiRadius.lg), sizePx = 900, iconSize = 80.dp,
         )
     }
 }
