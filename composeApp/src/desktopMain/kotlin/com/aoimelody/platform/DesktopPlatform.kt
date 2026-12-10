@@ -8,6 +8,7 @@ import androidx.compose.ui.text.platform.Font
 import com.aoimelody.audio.JavaSoundEngine
 import com.aoimelody.core.AoiFonts
 import com.aoimelody.core.AudioEngine
+import com.aoimelody.core.MediaCommand
 import com.aoimelody.core.PlatformServices
 import com.aoimelody.model.Track
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +90,7 @@ class DesktopPlatform : PlatformServices {
     }
 
     val dataDir: File = File(System.getenv("APPDATA") ?: System.getProperty("user.home"), "AoiMelody").apply { mkdirs() }
+    override val downloader: com.aoimelody.core.DownloaderService = YtDlpDownloader(dataDir)
     private val artDir = File(dataDir, "art").apply { mkdirs() }
     private val lyricsCacheDir = File(dataDir, "lyrics").apply { mkdirs() }
     private val metadata = MetadataReader(artDir)
@@ -297,6 +299,15 @@ class DesktopPlatform : PlatformServices {
         return d.files?.map { it.absolutePath } ?: emptyList()
     }
 
+    override fun pickImageFile(): String? {
+        val d = FileDialog(null as Frame?, "Elegir imagen de fondo", FileDialog.LOAD)
+        d.file = "*.png;*.jpg;*.jpeg;*.webp;*.bmp"
+        d.isVisible = true
+        val dir = d.directory ?: return null
+        val name = d.file ?: return null
+        return File(dir, name).absolutePath
+    }
+
     override fun saveTextFile(suggestedName: String, content: String): Boolean {
         val d = FileDialog(null as Frame?, "Guardar", FileDialog.SAVE)
         d.file = suggestedName.replace(Regex("""[\\/:*?"<>|]"""), "_")
@@ -325,5 +336,91 @@ class DesktopPlatform : PlatformServices {
 
     override fun revealInExplorer(path: String) {
         runCatching { ProcessBuilder("explorer.exe", "/select,", path).start() }
+    }
+
+    // ─────────── Controles multimedia del sistema (SMTC + teclas globales) ───────────
+
+    private var mediaProcess: Process? = null
+    private var mediaWriter: java.io.BufferedWriter? = null
+    private var lastMediaTrackId: String? = null
+
+    override fun startMediaBridge(onCommand: (MediaCommand) -> Unit) {
+        if (mediaProcess != null) return
+        val scriptBytes = DesktopPlatform::class.java.getResourceAsStream("/native/aoi_smtc.ps1")?.use { it.readBytes() } ?: return
+        val binDir = File(dataDir, "bin").apply { mkdirs() }
+        val scriptFile = File(binDir, "aoi_smtc.ps1")
+        runCatching { scriptFile.writeBytes(scriptBytes) }.onFailure { return }
+
+        runCatching {
+            val proc = ProcessBuilder(
+                "powershell.exe",
+                "-NoProfile",
+                "-ExecutionPolicy", "Bypass",
+                "-WindowStyle", "Hidden",
+                "-File", scriptFile.absolutePath,
+            )
+                .redirectErrorStream(false)
+                .start()
+            mediaProcess = proc
+            mediaWriter = proc.outputStream.bufferedWriter(Charsets.UTF_8)
+            Thread({
+                runCatching {
+                    proc.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            val cmd = when (line.trim()) {
+                                "play" -> MediaCommand.PLAY
+                                "pause" -> MediaCommand.PAUSE
+                                "toggle" -> MediaCommand.TOGGLE
+                                "stop" -> MediaCommand.STOP
+                                "next" -> MediaCommand.NEXT
+                                "previous" -> MediaCommand.PREVIOUS
+                                else -> null
+                            }
+                            if (cmd != null) onCommand(cmd)
+                        }
+                    }
+                }
+            }, "AoiMediaBridge-Reader").apply {
+                isDaemon = true
+                start()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun updateMediaSession(playing: Boolean, track: Track?) {
+        val w = mediaWriter ?: return
+        runCatching {
+            if (track != null && track.id != lastMediaTrackId) {
+                lastMediaTrackId = track.id
+                fun clean(s: String) = s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
+                w.write("META:${clean(track.title)}\t${clean(track.artistName)}\t${clean(track.albumName)}\t${clean(track.artPath ?: "")}")
+                w.newLine()
+            }
+            val status = when {
+                track == null -> "Stopped"
+                playing -> "Playing"
+                else -> "Paused"
+            }
+            w.write("STATUS:$status")
+            w.newLine()
+            w.flush()
+        }
+    }
+
+    @Synchronized
+    override fun stopMediaBridge() {
+        runCatching {
+            mediaWriter?.apply {
+                write("QUIT")
+                newLine()
+                flush()
+                close()
+            }
+        }
+        mediaWriter = null
+        mediaProcess?.destroy()
+        mediaProcess = null
     }
 }

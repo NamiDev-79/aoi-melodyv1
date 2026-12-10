@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Lock
@@ -65,6 +66,7 @@ import com.aoimelody.ui.components.LocalController
 import com.aoimelody.ui.components.PageHeader
 import com.aoimelody.ui.components.handCursor
 import com.aoimelody.ui.components.AoiSlider
+import com.aoimelody.ui.components.CustomBackgroundLayer
 import com.aoimelody.ui.theme.AoiRadius
 import com.aoimelody.ui.theme.AoiSpace
 import com.aoimelody.ui.theme.LocalAoi
@@ -203,8 +205,91 @@ fun SettingsScreen() {
                     }
                 }
                 ToggleRow("Fondo animado", "Burbujas de color que flotan lentamente", s.animatedBackground) { v -> ctl.updateSettings { it.copy(animatedBackground = v) } }
-                ToggleRow("Portada como fondo", "Usa la carátula difuminada de la canción actual", s.artBackdrop) { v -> ctl.updateSettings { it.copy(artBackdrop = v) } }
+                ToggleRow("Portada como fondo", "Usa la carátula difuminada de la canción actual (si no hay imagen propia)", s.artBackdrop) { v -> ctl.updateSettings { it.copy(artBackdrop = v) } }
                 ToggleRow("Visualizador en la barra", "Muestra el mini espectro en la barra de reproducción", s.showVisualizerInBar) { v -> ctl.updateSettings { it.copy(showVisualizerInBar = v) } }
+
+                Spacer(Modifier.height(14.dp))
+                SettingRow("Imagen de fondo propia", if (s.customBgPath.isBlank()) "Ninguna seleccionada" else s.customBgPath.substringAfterLast('\\').substringAfterLast('/')) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (s.customBgPath.isNotBlank()) {
+                            GhostButton("Quitar", { ctl.updateSettings { it.copy(customBgPath = "") } }, icon = Icons.Rounded.Close, small = true)
+                        }
+                        GradientButton("Elegir imagen…", {
+                            ctl.platform.pickImageFile()?.let { path ->
+                                ctl.updateSettings { it.copy(customBgPath = path) }
+                            }
+                        }, icon = Icons.Rounded.Image, small = true)
+                    }
+                }
+                if (s.customBgPath.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    val previewShape = RoundedCornerShape(AoiRadius.lg)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.width(180.dp).height(104.dp).clip(previewShape)
+                                .background(c.surfaceBase)
+                                .border(1.dp, c.line, previewShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CustomBackgroundLayer(
+                                s.customBgPath,
+                                s.customBgOpacity,
+                                s.customBgBlur * 0.4f,
+                                s.customBgDim,
+                                s.customBgTint,
+                                s.customBgScale,
+                                maxSizePx = 360,
+                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("Vista previa", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                                Text("Contraste del texto", fontSize = 10.sp, color = c.inkMuted)
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SettingRow("Opacidad", "${(s.customBgOpacity * 100).toInt()}%") {
+                                AoiSlider(((s.customBgOpacity - 0.05f) / 0.95f).coerceIn(0f, 1f), Modifier.width(200.dp)) { v ->
+                                    ctl.updateSettings { it.copy(customBgOpacity = 0.05f + v * 0.95f) }
+                                }
+                            }
+                            SettingRow("Desenfoque", "${s.customBgBlur.toInt()} dp") {
+                                AoiSlider((s.customBgBlur / 80f).coerceIn(0f, 1f), Modifier.width(200.dp)) { v ->
+                                    ctl.updateSettings { it.copy(customBgBlur = v * 80f) }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    SettingRow("Velo del tema", "${(s.customBgDim * 100).toInt()}% · mantiene la legibilidad del texto") {
+                        AoiSlider((s.customBgDim / 0.85f).coerceIn(0f, 1f), Modifier.width(200.dp)) { v ->
+                            ctl.updateSettings { it.copy(customBgDim = v * 0.85f) }
+                        }
+                    }
+                    SettingRow("Tinte del tema", "${(s.customBgTint * 100).toInt()}% · armoniza los colores con tu tema") {
+                        AoiSlider((s.customBgTint / 0.70f).coerceIn(0f, 1f), Modifier.width(200.dp)) { v ->
+                            ctl.updateSettings { it.copy(customBgTint = v * 0.70f) }
+                        }
+                    }
+                    SettingRow("Ajuste de imagen", "Cómo se adapta la imagen a la ventana") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Rellenar", "Ajustar").forEachIndexed { i, l ->
+                                Chip(l, s.customBgScale == i, { ctl.updateSettings { it.copy(customBgScale = i) } })
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
+                        GhostButton("Restablecer propiedades", {
+                            ctl.updateSettings {
+                                it.copy(
+                                    customBgOpacity = 0.35f,
+                                    customBgBlur = 18f,
+                                    customBgDim = 0.40f,
+                                    customBgTint = 0.15f,
+                                    customBgScale = 0,
+                                )
+                            }
+                        }, small = true)
+                    }
+                }
             }
         }
 

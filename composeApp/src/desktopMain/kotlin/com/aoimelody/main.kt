@@ -26,11 +26,13 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
 import com.aoimelody.core.AppController
 import com.aoimelody.core.WindowChrome
@@ -71,7 +73,16 @@ fun main(args: Array<String>) {
             exitApplication()
         }
 
+        val trayState = rememberTrayState()
+        LaunchedEffect(Unit) {
+            // Aviso del sistema solo si la app no está a la vista (bandeja o mini reproductor).
+            ctl.systemNotifier = { title, message ->
+                if (ctl.miniMode || trayHidden) trayState.sendNotification(Notification(title, message))
+            }
+        }
+
         Tray(
+            state = trayState,
             icon = icon,
             tooltip = "AoiMelody 青" + (ctl.current?.let { " — ${it.title}" } ?: ""),
             onAction = { trayHidden = false; ctl.miniMode = false },

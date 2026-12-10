@@ -91,6 +91,7 @@ import com.aoimelody.ui.components.GhostButton
 import com.aoimelody.ui.components.GradientButton
 import com.aoimelody.ui.components.IconBtn
 import com.aoimelody.ui.components.LocalController
+import com.aoimelody.ui.components.MiniSpectrum
 import com.aoimelody.ui.components.handCursor
 import com.aoimelody.ui.theme.AoiRadius
 import com.aoimelody.ui.theme.AoiSpace
@@ -572,6 +573,9 @@ fun MiniPlayer(
                             contentAlignment = Alignment.Center,
                         ) { Icon(if (ctl.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = c.onAoi, modifier = Modifier.size(22.dp)) }
                         IconBtn(Icons.Rounded.SkipNext, { ctl.next() }, size = 30.dp, iconSize = 20.dp)
+                        Spacer(Modifier.width(6.dp))
+                        PlaybackSpeedControl()
+                        MiniSpectrum(ctl.isPlaying, Modifier.width(64.dp).height(34.dp))
                         Spacer(Modifier.weight(1f))
                         IconBtn(Icons.Rounded.OpenInFull, onExpand, size = 28.dp, iconSize = 15.dp)
                         IconBtn(Icons.Rounded.Close, onClose, size = 28.dp, iconSize = 15.dp)

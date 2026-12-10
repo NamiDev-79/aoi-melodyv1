@@ -25,8 +25,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
@@ -66,6 +69,20 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
     var scanTotal by mutableStateOf(0); private set
     var scanCurrent by mutableStateOf(""); private set
     val toasts = mutableStateListOf<Toast>()
+
+    // ── Descargas (yt-dlp) ──
+    val downloads = mutableStateListOf<DownloadItem>()
+    var ytdlpInstalled by mutableStateOf(false); private set
+    var ytdlpVersion by mutableStateOf<String?>(null); private set
+    var ytdlpBusy by mutableStateOf(false); private set
+    var ytdlpProgress by mutableStateOf(0f); private set
+    var hasCookies by mutableStateOf(false); private set
+    /** Lo asigna la ventana: muestra una notificación del sistema (bandeja) cuando la app no está visible. */
+    var systemNotifier: ((title: String, message: String) -> Unit)? = null
+    private val downloadJobs = HashMap<String, Job>()
+    private val cancelRequested = HashSet<String>()
+    private val downloadGate = Mutex() // una descarga a la vez
+    private var downloadSeq = 0L
     var sleepAt by mutableStateOf<Long?>(null); private set
     var sleepAfterTrack by mutableStateOf(false); private set
     var miniMode by mutableStateOf(false)
@@ -88,12 +105,15 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
             override fun onError(message: String) {
                 scope.launch {
                     isPlaying = false
+                    syncMediaSession()
                     toast("⚠️", "No se pudo reproducir", message, 2)
                 }
             }
         }
         applyAudioSettings()
         restoreSession()
+        platform.startMediaBridge { cmd -> scope.launch { handleMediaCommand(cmd) } }
+        syncMediaSession()
         startTicker()
         // Re-escaneo silencioso al iniciar: recoge archivos nuevos o formatos recién soportados.
         rescan()
@@ -108,6 +128,14 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
         platform.readStore("playlists.json")?.let { runCatching { playlists.addAll(json.decodeFromString<List<Playlist>>(it)) } }
         platform.readStore("events.json")?.let { runCatching { events = json.decodeFromString<List<PlayEvent>>(it) } }
         platform.readStore("profile.json")?.let { runCatching { profile = json.decodeFromString<Profile>(it) } }
+        platform.readStore("downloads.json")?.let {
+            runCatching {
+                downloads.addAll(json.decodeFromString<List<DownloadItem>>(it).map { d ->
+                    if (d.active) d.copy(status = DownloadStatus.ERROR, error = "Interrumpida al cerrar la aplicación", speed = "", eta = "") else d
+                })
+            }
+        }
+        refreshDownloader()
         if (profile.createdAt == 0L) profile = profile.copy(createdAt = nowMs())
     }
 
@@ -122,6 +150,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
                 "playlists" -> json.encodeToString(ListSerializer(Playlist.serializer()), playlists.toList())
                 "events" -> json.encodeToString(ListSerializer(PlayEvent.serializer()), events)
                 "profile" -> json.encodeToString(Profile.serializer(), profile)
+                "downloads" -> json.encodeToString(ListSerializer(DownloadItem.serializer()), downloads.toList())
                 else -> return@launch
             }
             withContext(Dispatchers.Default) { platform.writeStore("$what.json", content) }
@@ -129,12 +158,16 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
     }
 
     fun shutdown() {
+        platform.downloader.cancelAll()
+        downloads.indices.forEach { i -> if (downloads[i].active) downloads[i] = downloads[i].copy(status = DownloadStatus.CANCELLED, speed = "", eta = "") }
+        platform.writeStore("downloads.json", json.encodeToString(ListSerializer(DownloadItem.serializer()), downloads.toList()))
         finalizeListening(false)
         settings = settings.copy(lastTrackId = current?.id, lastPositionMs = positionMs, lastQueue = queue.take(3000))
         platform.writeStore("settings.json", json.encodeToString(Settings.serializer(), settings))
         platform.writeStore("events.json", json.encodeToString(ListSerializer(PlayEvent.serializer()), events))
         platform.writeStore("user.json", json.encodeToString(MapSerializer(String.serializer(), TrackUser.serializer()), user.toMap()))
         platform.writeStore("profile.json", json.encodeToString(Profile.serializer(), profile))
+        platform.stopMediaBridge()
         audio.release()
     }
 
@@ -158,6 +191,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
     }
 
     private fun applyAudioSettings() {
+        audio.setPlaybackRate(settings.playbackRate)
         audio.setVolume(if (muted) 0f else settings.volume)
         audio.setEqualizer(settings.eqEnabled, settings.eqGains.toFloatArray(), settings.eqPreamp)
     }
@@ -234,6 +268,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
     private fun onTrackStarted(t: Track) {
         liveListenedMs = 0
         loadLyrics(t)
+        syncMediaSession()
         settings = settings.copy(lastTrackId = t.id, lastPositionMs = 0, lastQueue = queue.take(3000))
         save("settings")
     }
@@ -274,6 +309,52 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
         } else {
             audio.play(); isPlaying = true
         }
+        syncMediaSession()
+    }
+
+    fun play() {
+        if (current == null) { togglePlay(); return }
+        if (!isPlaying) {
+            audio.play(); isPlaying = true
+            syncMediaSession()
+        }
+    }
+
+    fun pause() {
+        if (isPlaying) {
+            audio.pause(); isPlaying = false
+            syncMediaSession()
+        }
+    }
+
+    fun stop() {
+        if (current == null) return
+        if (isPlaying) {
+            audio.pause()
+            isPlaying = false
+        }
+        seek(0)
+        syncMediaSession()
+    }
+
+    private fun syncMediaSession() {
+        platform.updateMediaSession(isPlaying, current)
+    }
+
+    private var lastMediaCmdAt = 0L
+
+    fun handleMediaCommand(cmd: MediaCommand) {
+        val now = nowMs()
+        if (now - lastMediaCmdAt < 250) return
+        lastMediaCmdAt = now
+        when (cmd) {
+            MediaCommand.PLAY -> play()
+            MediaCommand.PAUSE -> pause()
+            MediaCommand.TOGGLE -> togglePlay()
+            MediaCommand.STOP -> stop()
+            MediaCommand.NEXT -> next()
+            MediaCommand.PREVIOUS -> previous()
+        }
     }
 
     fun next() {
@@ -295,6 +376,13 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
     }
 
     fun seekBy(deltaMs: Long) { if (current != null) seek(positionMs + deltaMs) }
+
+    fun setPlaybackRate(rate: Float) {
+        val playbackRate = rate.coerceIn(0.5f, 2f)
+        if (settings.playbackRate == playbackRate) return
+        audio.setPlaybackRate(playbackRate)
+        updateSettings { it.copy(playbackRate = playbackRate) }
+    }
 
     fun setVolume(v: Float) {
         val vol = v.coerceIn(0f, 1f)
@@ -347,6 +435,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
             isPlaying = false
             positionMs = 0
             audio.load(cur.path, 0, false)
+            syncMediaSession()
             toast("💤", "Temporizador", "おやすみなさい — buenas noches~", 1)
             return
         }
@@ -358,6 +447,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
                 isPlaying = false
                 positionMs = 0
                 audio.load(cur.path, 0, false)
+                syncMediaSession()
             }
         }
     }
@@ -444,6 +534,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
         positionMs = 0
         liveListenedMs = 0
         lyrics = LyricsState.None
+        syncMediaSession()
         settings = settings.copy(lastTrackId = null, lastPositionMs = 0, lastQueue = emptyList())
         save("settings")
     }
@@ -790,6 +881,164 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
         toast("🧹", "Estadísticas reiniciadas", "Tu nivel y logros se conservan")
     }
 
+    // ───────────────────────── Descargas (yt-dlp) ─────────────────────────
+
+    private fun refreshDownloader() {
+        ytdlpInstalled = platform.downloader.isToolInstalled()
+        hasCookies = platform.downloader.hasCookies()
+        if (ytdlpInstalled) scope.launch { ytdlpVersion = platform.downloader.toolVersion() } else ytdlpVersion = null
+    }
+
+    fun installYtdlp() {
+        if (ytdlpBusy) return
+        ytdlpBusy = true; ytdlpProgress = 0f
+        scope.launch {
+            val r = platform.downloader.installTool { ytdlpProgress = it }
+            ytdlpBusy = false
+            r.onSuccess { refreshDownloader(); toast("⬇️", "yt-dlp instalado", "Versión $it") }
+                .onFailure { toast("⚠️", "No se pudo instalar yt-dlp", it.message ?: "", 2) }
+        }
+    }
+
+    fun updateYtdlp() {
+        if (ytdlpBusy) return
+        ytdlpBusy = true; ytdlpProgress = 0f
+        scope.launch {
+            val r = platform.downloader.updateTool()
+            ytdlpBusy = false
+            r.onSuccess { ytdlpVersion = it; toast("🔄", "yt-dlp al día", "Versión $it") }
+                .onFailure { toast("⚠️", "No se pudo actualizar yt-dlp", it.message ?: "", 2) }
+        }
+    }
+
+    fun importCookies() {
+        when (platform.downloader.importCookies()) {
+            true -> { hasCookies = true; toast("🔐", "Cookies cargadas", "Ya puedes descargar") }
+            false -> toast("⚠️", "Archivo no válido", "No parece un cookies.txt en formato Netscape", 2)
+            null -> Unit
+        }
+    }
+
+    fun removeCookies() {
+        platform.downloader.removeCookies()
+        hasCookies = false
+    }
+
+    /** Devuelve un mensaje de error para mostrar en la interfaz, o null si todo salió bien. */
+    fun enqueueDownloads(raw: String, format: DownloadFormat, folder: String, playlist: Boolean): String? {
+        if (!ytdlpInstalled) return "Primero descarga yt-dlp."
+        if (!hasCookies) return "Carga tu archivo cookies.txt para poder descargar."
+        if (folder.isBlank()) return "Elige una carpeta de destino."
+        val urls = raw.split(Regex("\\s+")).map { it.trim() }.filter { it.startsWith("http://") || it.startsWith("https://") }.distinct()
+        if (urls.isEmpty()) return "Pega al menos un enlace que empiece por http:// o https://."
+        if (urls.size > 50) return "Máximo 50 enlaces por vez."
+        urls.forEach { url ->
+            val item = DownloadItem(
+                id = "${nowMs()}-${++downloadSeq}", url = url, format = format.id, folder = folder,
+                playlist = playlist, createdAt = nowMs(),
+            )
+            downloads.add(0, item)
+            startDownloadJob(item.id)
+        }
+        save("downloads")
+        return null
+    }
+
+    private fun patchDownload(id: String, persist: Boolean = false, transform: (DownloadItem) -> DownloadItem) {
+        val i = downloads.indexOfFirst { it.id == id }
+        if (i < 0) return
+        downloads[i] = transform(downloads[i])
+        if (persist) save("downloads")
+    }
+
+    private fun startDownloadJob(id: String) {
+        val job = scope.launch {
+            try {
+                downloadGate.withLock {
+                    val item = downloads.firstOrNull { it.id == id } ?: return@withLock
+                    patchDownload(id, persist = true) { it.copy(status = DownloadStatus.DOWNLOADING, progress = 0f, error = null, speed = "", eta = "") }
+                    toast("⬇️", "Descarga iniciada", item.url)
+                    val req = DownloadRequest(item.url, DownloadFormat.byId(item.format), item.folder, item.playlist)
+                    val result = platform.downloader.download(req) { ev -> scope.launch { onDownloadEvent(id, ev) } }
+                    if (id in cancelRequested) throw CancellationException("cancelada por el usuario")
+                    result.onSuccess { files -> finishDownload(id, files) }
+                        .onFailure { e -> failDownload(id, e.message ?: "Error desconocido") }
+                }
+            } catch (e: CancellationException) {
+                patchDownload(id, persist = true) { it.copy(status = DownloadStatus.CANCELLED, speed = "", eta = "", finishedAt = nowMs()) }
+                throw e
+            } finally {
+                cancelRequested.remove(id)
+                downloadJobs.remove(id)
+            }
+        }
+        downloadJobs[id] = job
+    }
+
+    private fun onDownloadEvent(id: String, ev: DownloadEvent) {
+        patchDownload(id) { d ->
+            if (!d.active) d else when (ev) {
+                is DownloadEvent.Title -> d.copy(title = ev.title, itemIndex = ev.index, itemCount = ev.count)
+                is DownloadEvent.Progress -> d.copy(status = DownloadStatus.DOWNLOADING, progress = ev.fraction, speed = ev.speed, eta = ev.eta)
+                DownloadEvent.Processing -> d.copy(status = DownloadStatus.PROCESSING, progress = 1f, speed = "", eta = "")
+                is DownloadEvent.Output -> d.copy(filePath = ev.path)
+            }
+        }
+    }
+
+    private suspend fun finishDownload(id: String, files: List<String>) {
+        patchDownload(id, persist = true) {
+            it.copy(
+                status = DownloadStatus.DONE, progress = 1f, speed = "", eta = "", finishedAt = nowMs(),
+                filePath = files.lastOrNull() ?: it.filePath,
+                title = it.title.ifBlank { files.lastOrNull()?.let { f -> java.io.File(f).nameWithoutExtension } ?: it.url },
+            )
+        }
+        val d = downloads.firstOrNull { it.id == id }
+        val label = d?.title?.ifBlank { d.url } ?: ""
+        toast("✅", "Descarga completada", label)
+        systemNotifier?.invoke("Descarga completada", label)
+        // Añadir a la biblioteca solo lo que cayó en una carpeta ya registrada.
+        val inLibrary = files.filter { f -> settings.folders.any { f.startsWith(it, ignoreCase = true) } }
+        if (inLibrary.isNotEmpty()) {
+            val read = withContext(Dispatchers.Default) { platform.readPaths(inLibrary) }
+            if (read.isNotEmpty()) {
+                replaceLibrary((tracks.filterNot { t -> read.any { it.id == t.id } } + read).distinctBy { it.id })
+                save("library")
+            }
+        } else if (files.isEmpty()) rescan()
+    }
+
+    private fun failDownload(id: String, message: String) {
+        patchDownload(id, persist = true) { it.copy(status = DownloadStatus.ERROR, error = message, speed = "", eta = "", finishedAt = nowMs()) }
+        toast("⚠️", "Falló la descarga", message, 2)
+        systemNotifier?.invoke("Falló la descarga", message)
+    }
+
+    fun cancelDownload(id: String) {
+        val job = downloadJobs[id] ?: return
+        cancelRequested.add(id)
+        job.cancel()
+    }
+
+    fun retryDownload(id: String) {
+        val d = downloads.firstOrNull { it.id == id } ?: return
+        if (d.active) return
+        patchDownload(id, persist = true) { it.copy(status = DownloadStatus.QUEUED, progress = 0f, error = null, speed = "", eta = "", finishedAt = 0) }
+        startDownloadJob(id)
+    }
+
+    fun removeDownload(id: String) {
+        cancelDownload(id)
+        downloads.removeAll { it.id == id }
+        save("downloads")
+    }
+
+    fun clearFinishedDownloads() {
+        downloads.removeAll { !it.active }
+        save("downloads")
+    }
+
     // ───────────────────────── Toasts ─────────────────────────
 
     fun toast(emoji: String, title: String, message: String, accent: Int = 0) {
@@ -828,9 +1077,12 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
             ctrl && e.isShiftPressed && e.key == Key.N -> { ui.dialog = DialogState.NewPlaylist(); return true }
             ctrl && e.key == Key.O -> { addFilesDialog(); return true }
             e.key == Key.Spacebar -> { togglePlay(); return true }
-            e.key == Key.MediaPlayPause -> { togglePlay(); return true }
-            e.key == Key.MediaNext -> { next(); return true }
-            e.key == Key.MediaPrevious -> { previous(); return true }
+            e.key == Key.MediaPlayPause -> { handleMediaCommand(MediaCommand.TOGGLE); return true }
+            e.key == Key.MediaPlay -> { handleMediaCommand(MediaCommand.PLAY); return true }
+            e.key == Key.MediaPause -> { handleMediaCommand(MediaCommand.PAUSE); return true }
+            e.key == Key.MediaStop -> { handleMediaCommand(MediaCommand.STOP); return true }
+            e.key == Key.MediaNext -> { handleMediaCommand(MediaCommand.NEXT); return true }
+            e.key == Key.MediaPrevious -> { handleMediaCommand(MediaCommand.PREVIOUS); return true }
             e.key == Key.DirectionRight -> { seekBy(5000); return true }
             e.key == Key.DirectionLeft -> { seekBy(-5000); return true }
             e.key == Key.F11 -> { ui.nowPlayingOpen = !ui.nowPlayingOpen; return true }

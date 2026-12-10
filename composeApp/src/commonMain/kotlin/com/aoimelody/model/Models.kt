@@ -81,6 +81,7 @@ data class Settings(
     val uiScale: Float = 1f,
     val folders: List<String> = emptyList(),
     val volume: Float = 0.8f,
+    val playbackRate: Float = 1f,
     val shuffle: Boolean = false,
     val repeat: RepeatMode = RepeatMode.OFF,
     val eqEnabled: Boolean = false,
@@ -94,6 +95,14 @@ data class Settings(
     val notifications: Boolean = true,
     val onboarded: Boolean = false,
     val showVisualizerInBar: Boolean = true,
+    val downloadFormat: String = "m4a",
+    val downloadFolder: String = "",
+    val customBgPath: String = "",
+    val customBgOpacity: Float = 0.35f,
+    val customBgBlur: Float = 18f,
+    val customBgDim: Float = 0.40f,
+    val customBgTint: Float = 0.15f,
+    val customBgScale: Int = 0,
 )
 
 @Serializable

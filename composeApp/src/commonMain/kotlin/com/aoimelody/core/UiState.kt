@@ -16,6 +16,7 @@ sealed interface Screen {
     data object Genres : Screen
     data class GenreDetail(val name: String) : Screen
     data object Folders : Screen
+    data object Downloads : Screen
     data class FolderDetail(val path: String) : Screen
     data object Playlists : Screen
     data class PlaylistDetail(val id: String) : Screen

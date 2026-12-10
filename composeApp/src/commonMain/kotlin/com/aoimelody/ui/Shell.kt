@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CropSquare
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FilterNone
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -70,6 +72,7 @@ import com.aoimelody.core.WindowChrome
 import com.aoimelody.ui.components.AoiIsotipo
 import com.aoimelody.ui.components.AoiTextField
 import com.aoimelody.ui.components.AoiWordmark
+import com.aoimelody.ui.components.GhostButton
 import com.aoimelody.ui.components.IconBtn
 import com.aoimelody.ui.components.LocalController
 import com.aoimelody.ui.components.ProgressLine
@@ -108,6 +111,13 @@ fun TitleBar(chrome: WindowChrome) {
                 placeholder = "Buscar canciones, artistas, álbumes (Ctrl+F)",
                 modifier = Modifier.width(400.dp).focusRequester(ctl.ui.searchFocus),
                 leading = { Icon(Icons.Rounded.Search, null, tint = c.inkMuted, modifier = Modifier.size(18.dp)) },
+            )
+            Spacer(Modifier.width(8.dp))
+            GhostButton(
+                text = if (ctl.scanning) "Escaneando…" else "Re-escanear",
+                onClick = { ctl.rescan() },
+                icon = Icons.Rounded.Refresh,
+                small = true,
             )
             Spacer(Modifier.weight(1f))
             val streak = remember(ctl.events.size) { StatsEngine.streaks(ctl.events).first }
@@ -183,6 +193,8 @@ fun Sidebar(modifier: Modifier) {
                 NavItem(Icons.Rounded.Mic, "Artistas", "アーティスト", screen == Screen.Artists || screen is Screen.ArtistDetail) { ctl.ui.root(Screen.Artists) }
                 NavItem(Icons.Rounded.Category, "Géneros", "ジャンル", screen == Screen.Genres || screen is Screen.GenreDetail) { ctl.ui.root(Screen.Genres) }
                 NavItem(Icons.Rounded.Folder, "Carpetas", "フォルダ", screen == Screen.Folders || screen is Screen.FolderDetail) { ctl.ui.root(Screen.Folders) }
+                val activeDownloads = ctl.downloads.count { it.active }
+                NavItem(Icons.Rounded.Download, "Descargas", "ダウンロード", screen == Screen.Downloads, badge = activeDownloads.takeIf { it > 0 }?.toString()) { ctl.ui.root(Screen.Downloads) }
                 SideLabel("Tú", "あなた")
                 NavItem(Icons.Rounded.BarChart, "Estadísticas", "統計", screen == Screen.Stats) { ctl.ui.root(Screen.Stats) }
                 NavItem(Icons.Rounded.EmojiEvents, "Logros", "実績", screen == Screen.Achievements) { ctl.ui.root(Screen.Achievements) }

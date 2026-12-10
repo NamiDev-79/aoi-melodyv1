@@ -57,6 +57,10 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -100,6 +104,7 @@ import com.aoimelody.ui.components.AoiSlider
 import com.aoimelody.ui.components.Artwork
 import com.aoimelody.ui.components.Chip
 import com.aoimelody.ui.components.HeartButton
+import com.aoimelody.ui.components.GhostButton
 import com.aoimelody.ui.components.IconBtn
 import com.aoimelody.ui.components.LocalController
 import com.aoimelody.ui.components.MiniSpectrum
@@ -146,8 +151,49 @@ fun TransportControls(big: Boolean = false) {
             if (s.repeat == Rep.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
             { ctl.cycleRepeat() }, active = s.repeat != Rep.OFF, size = sz, iconSize = isz * 0.85f, description = "Repetir",
         )
+        PlaybackSpeedControl()
     }
 }
+
+private val playbackRates = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+
+@Composable
+fun PlaybackSpeedControl() {
+    val ctl = LocalController.current
+    val c = LocalAoi.current
+    val selectedRate = ctl.settings.playbackRate
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        GhostButton(
+            text = playbackRateLabel(selectedRate),
+            onClick = { expanded = true },
+            icon = Icons.Rounded.Speed,
+            small = true,
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            playbackRates.forEach { rate ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            if (rate == 1f) "${playbackRateLabel(rate)} · Normal" else playbackRateLabel(rate),
+                            fontSize = 13.sp,
+                        )
+                    },
+                    leadingIcon = {
+                        if (rate == selectedRate) Icon(Icons.Rounded.Check, null, tint = c.primary, modifier = Modifier.size(18.dp))
+                    },
+                    onClick = {
+                        ctl.setPlaybackRate(rate)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun playbackRateLabel(rate: Float): String =
+    if (rate % 1f == 0f) "${rate.toInt()}.0×" else "${rate}×"
 
 @Composable
 fun SeekRow(modifier: Modifier = Modifier) {

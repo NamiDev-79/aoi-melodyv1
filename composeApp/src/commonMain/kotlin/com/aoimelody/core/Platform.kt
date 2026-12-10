@@ -25,6 +25,7 @@ interface AudioEngine {
     fun stop()
     fun seekTo(ms: Long)
     fun positionMs(): Long
+    fun setPlaybackRate(rate: Float)
     fun setVolume(volume: Float)
     fun setEqualizer(enabled: Boolean, gainsDb: FloatArray, preampDb: Float)
     /** Rellena [out] con magnitudes 0..1 en bandas logarítmicas. */
@@ -37,9 +38,13 @@ interface AudioListener {
     fun onError(message: String)
 }
 
+enum class MediaCommand { PLAY, PAUSE, TOGGLE, STOP, NEXT, PREVIOUS }
+
 /** Servicios que dependen del sistema operativo (archivos, diálogos, audio, imágenes). */
 interface PlatformServices {
     val audio: AudioEngine
+    /** Descargas de música con yt-dlp. */
+    val downloader: DownloaderService
     val supportedExtensions: Set<String>
     /** Icono de la aplicación. */
     val appIcon: ImageBitmap
@@ -66,10 +71,15 @@ interface PlatformServices {
 
     fun pickFolder(): String?
     fun pickAudioFiles(): List<String>
+    fun pickImageFile(): String? = null
     fun saveTextFile(suggestedName: String, content: String): Boolean
     /** Devuelve (nombre, rutas absolutas) de una playlist M3U elegida por el usuario. */
     fun importM3u(): Pair<String, List<String>>?
     fun revealInExplorer(path: String)
+
+    fun startMediaBridge(onCommand: (MediaCommand) -> Unit) {}
+    fun updateMediaSession(playing: Boolean, track: Track?) {}
+    fun stopMediaBridge() {}
 }
 
 /** Controles de ventana personalizados (barra de título propia). */

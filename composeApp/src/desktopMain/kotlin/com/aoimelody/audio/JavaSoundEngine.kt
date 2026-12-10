@@ -24,6 +24,7 @@ class JavaSoundEngine : AudioEngine {
     override var listener: AudioListener? = null
 
     @Volatile private var session: Session? = null
+    @Volatile private var playbackRate = 1f
     @Volatile private var volume = 0.8f
     @Volatile private var eqEnabled = false
     @Volatile private var eqGains = FloatArray(10)
@@ -37,7 +38,7 @@ class JavaSoundEngine : AudioEngine {
 
     override fun load(path: String, startMs: Long, autoPlay: Boolean) {
         session?.shutdown()
-        val s = Session(File(path), startMs.coerceAtLeast(0), autoPlay)
+        val s = Session(File(path), startMs.coerceAtLeast(0), autoPlay, playbackRate)
         session = s
         s.start()
     }
@@ -47,6 +48,15 @@ class JavaSoundEngine : AudioEngine {
     override fun stop() { session?.shutdown(); session = null }
     override fun seekTo(ms: Long) { session?.requestSeek(ms.coerceAtLeast(0)) }
     override fun positionMs(): Long = session?.position() ?: 0L
+    override fun setPlaybackRate(rate: Float) {
+        val nextRate = rate.coerceIn(0.5f, 2f)
+        if (playbackRate == nextRate) return
+        playbackRate = nextRate
+        val activeSession = session ?: return
+        val position = activeSession.position()
+        val shouldResume = !activeSession.paused
+        load(activeSession.file.absolutePath, position, shouldResume)
+    }
     override fun setVolume(volume: Float) { this.volume = volume.coerceIn(0f, 1f) }
 
     override fun setEqualizer(enabled: Boolean, gainsDb: FloatArray, preampDb: Float) {
@@ -95,7 +105,7 @@ class JavaSoundEngine : AudioEngine {
         ringWritten++
     }
 
-    private inner class Session(val file: File, startMs: Long, autoPlay: Boolean) : Thread("aoi-audio") {
+    private inner class Session(val file: File, startMs: Long, autoPlay: Boolean, private val playbackRate: Float) : Thread("aoi-audio") {
         @Volatile var running = true
         @Volatile var paused = !autoPlay
         @Volatile private var pendingSeek = -1L
@@ -113,12 +123,12 @@ class JavaSoundEngine : AudioEngine {
 
         fun position(): Long {
             val l = line ?: return basePosMs
-            return basePosMs + ((l.longFramePosition - baseFrames) * 1000.0 / sampleRate).toLong().coerceAtLeast(0)
+            return basePosMs + ((l.longFramePosition - baseFrames) * playbackRate * 1000.0 / sampleRate).toLong().coerceAtLeast(0)
         }
 
         fun bufferedFrames(): Long {
             val l = line ?: return 0
-            return (framesWritten - l.longFramePosition).coerceAtLeast(0)
+            return ((framesWritten - l.longFramePosition).coerceAtLeast(0) * playbackRate).toLong()
         }
 
         fun pausePlayback() { paused = true }
@@ -200,7 +210,8 @@ class JavaSoundEngine : AudioEngine {
                 if (!paused) l.start()
 
                 val inBuf = ByteArray(frameSize * 1024)
-                val outBuf = ByteArray(outCh * 2 * 1024)
+                val outBuf = ByteArray(outCh * 2 * 2048)
+                var sourcePosition = 0.0
                 var eqChain: EqChain? = null
                 var eqSeen = -1
                 var gainLin = 1.0
@@ -216,6 +227,7 @@ class JavaSoundEngine : AudioEngine {
                         basePosMs = seek
                         baseFrames = l.longFramePosition
                         framesWritten = baseFrames
+                        sourcePosition = 0.0
                         eqSeen = -1
                     }
                     if (paused) {
@@ -255,11 +267,18 @@ class JavaSoundEngine : AudioEngine {
                     val vol = volume.toDouble().let { it * it } * gainLin
                     val chain = eqChain
                     var o = 0
-                    for (f in 0 until frames) {
+                    var outputFrames = 0L
+                    while (sourcePosition < frames) {
+                        val sourceFrame = sourcePosition.toInt()
+                        val nextFrame = minOf(sourceFrame + 1, frames - 1)
+                        val fraction = sourcePosition - sourceFrame
                         var mono = 0.0
                         for (c in 0 until outCh) {
-                            val off = f * frameSize + c * bytesPerSample
-                            var s = readSample(inBuf, off, bytesPerSample, bigEndian)
+                            val off = sourceFrame * frameSize + c * bytesPerSample
+                            val nextOff = nextFrame * frameSize + c * bytesPerSample
+                            val first = readSample(inBuf, off, bytesPerSample, bigEndian)
+                            val second = readSample(inBuf, nextOff, bytesPerSample, bigEndian)
+                            var s = first + (second - first) * fraction
                             if (chain != null) s = chain.process(s, c)
                             mono += s
                             var v = s * vol
@@ -269,13 +288,16 @@ class JavaSoundEngine : AudioEngine {
                             outBuf[o++] = ((iv shr 8) and 0xFF).toByte()
                         }
                         pushMono((mono / outCh).toFloat())
+                        sourcePosition += playbackRate
+                        outputFrames++
                     }
+                    sourcePosition -= frames
                     var written = 0
                     while (written < o && running && pendingSeek < 0) {
                         written += l.write(outBuf, written, o - written)
                         if (paused) break
                     }
-                    framesWritten += frames
+                    framesWritten += outputFrames
                 }
             } catch (e: UnsupportedAudioFileException) {
                 if (session === this) listener?.onError("Formato no soportado: ${file.name}")

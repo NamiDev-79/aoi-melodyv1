@@ -45,6 +45,7 @@ import com.aoimelody.ui.screens.AlbumDetailScreen
 import com.aoimelody.ui.screens.AlbumsScreen
 import com.aoimelody.ui.screens.ArtistDetailScreen
 import com.aoimelody.ui.screens.ArtistsScreen
+import com.aoimelody.ui.screens.DownloadsScreen
 import com.aoimelody.ui.screens.FolderDetailScreen
 import com.aoimelody.ui.screens.FoldersScreen
 import com.aoimelody.ui.screens.GenreDetailScreen
@@ -86,7 +87,19 @@ fun App(ctl: AppController, chrome: WindowChrome) {
     AoiProviders(ctl) {
         val s = ctl.settings
         Box(Modifier.fillMaxSize()) {
-            AppBackground(ctl.current?.artPath, s.artBackdrop, s.animatedBackground, s.sakura, s.petalCount)
+            AppBackground(
+                ctl.current?.artPath,
+                s.artBackdrop,
+                s.animatedBackground,
+                s.sakura,
+                s.petalCount,
+                s.customBgPath,
+                s.customBgOpacity,
+                s.customBgBlur,
+                s.customBgDim,
+                s.customBgTint,
+                s.customBgScale,
+            )
             Column(Modifier.fillMaxSize()) {
                 TitleBar(chrome)
                 Row(Modifier.weight(1f)) {
@@ -143,6 +156,7 @@ private fun ScreenHost() {
             is Screen.GenreDetail -> GenreDetailScreen(screen.name)
             Screen.Folders -> FoldersScreen()
             is Screen.FolderDetail -> FolderDetailScreen(screen.path)
+            Screen.Downloads -> DownloadsScreen()
             Screen.Playlists -> PlaylistsScreen()
             is Screen.PlaylistDetail -> PlaylistDetailScreen(screen.id)
             is Screen.SmartDetail -> SmartDetailScreen(screen.list)

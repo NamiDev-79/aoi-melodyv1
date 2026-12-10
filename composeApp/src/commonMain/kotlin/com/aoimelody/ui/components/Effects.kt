@@ -104,13 +104,62 @@ fun AoiSlider(
     }
 }
 
-/** Fondo plano por defecto; con opción de carátula difuminada, manchas o pétalos si el usuario lo activa. */
+/** Capa reutilizable de imagen de fondo personalizada con opacidad, desenfoque, tinte y velo. */
 @Composable
-fun AppBackground(artPath: String?, artBackdrop: Boolean, animated: Boolean, sakura: Boolean, petals: Int) {
+fun CustomBackgroundLayer(
+    path: String,
+    opacity: Float,
+    blurDp: Float,
+    dim: Float,
+    tint: Float,
+    scaleMode: Int,
+    maxSizePx: Int = 1920,
+) {
+    val c = LocalAoi.current
+    val bmp = rememberArtwork(path, maxSizePx) ?: return
+    val scale = if (scaleMode == 1) ContentScale.Fit else ContentScale.Crop
+    val blurMod = if (blurDp > 0.5f) Modifier.blur(blurDp.dp) else Modifier
+    Box(Modifier.fillMaxSize()) {
+        Image(
+            bmp,
+            null,
+            Modifier.fillMaxSize().then(blurMod).alpha(opacity.coerceIn(0.05f, 1f)),
+            contentScale = scale,
+        )
+        if (tint > 0f) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawRect(c.aoi.copy(alpha = (tint * 0.45f).coerceIn(0f, 0.7f)))
+            }
+        }
+        if (dim > 0f) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawRect(c.surfaceBase.copy(alpha = dim.coerceIn(0f, 0.9f)))
+            }
+        }
+    }
+}
+
+/** Fondo plano por defecto; con opción de imagen personalizada, carátula difuminada, manchas o pétalos. */
+@Composable
+fun AppBackground(
+    artPath: String?,
+    artBackdrop: Boolean,
+    animated: Boolean,
+    sakura: Boolean,
+    petals: Int,
+    customBgPath: String = "",
+    customBgOpacity: Float = 0.35f,
+    customBgBlur: Float = 18f,
+    customBgDim: Float = 0.40f,
+    customBgTint: Float = 0.15f,
+    customBgScale: Int = 0,
+) {
     val c = LocalAoi.current
     Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) { drawRect(c.surfaceBase) }
-        if (artBackdrop && artPath != null) {
+        if (customBgPath.isNotBlank()) {
+            CustomBackgroundLayer(customBgPath, customBgOpacity, customBgBlur, customBgDim, customBgTint, customBgScale)
+        } else if (artBackdrop && artPath != null) {
             val bmp = rememberArtwork(artPath, 256)
             if (bmp != null) {
                 Image(
